@@ -23,8 +23,9 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Initialize Android files
+      - name: Fix dependencies and initialize Android
         run: |
+          sed -i 's/intl:.*/intl: any/' pubspec.yaml
           flutter create --platforms=android --org com.pettycashguard --project-name petty_cash_guard .
           sed -i 's/compileSdk = .*/compileSdk = 36/g; s/compileSdkVersion .*/compileSdkVersion 36/g' android/app/build.gradle*
 
