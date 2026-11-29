@@ -25,7 +25,7 @@ jobs:
           channel: 'stable'
 
       - name: Initialize Android files
-        run: flutter create --platforms=android --org com.pettycashguard .
+        run: flutter create --platforms=android --org com.pettycashguard --project-name petty_cash_guard .
 
       - name: Install dependencies
         run: flutter pub get
