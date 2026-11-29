@@ -213,7 +213,7 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
       _snack('الحد الأقصى 20 فاتورة في التسوية الواحدة', err: true);
       return;
     }
-    final res = await Navigator.push?>(
+    final res = await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const _ScannerPage()),
     );
