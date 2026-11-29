@@ -213,7 +213,7 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
       _snack('الحد الأقصى 20 فاتورة في التسوية الواحدة', err: true);
       return;
     }
-    final res = await Navigator.push<Map<String, dynamic>?>(
+    final res = await Navigator.push?>(
       context,
       MaterialPageRoute(builder: (_) => const _ScannerPage()),
     );
@@ -279,14 +279,10 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
           title: const Text('تم رفض الفاتورة — مكررة!',
               style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           content: Text(
-            'تم رفع هذه الفاتورة مسبقاً:
-'
-            '• التسوية السابقة: ${dup.previousSettlementNo}
-'
-            '• رقم أوراكل: ${dup.previousOracleNo}
-'
-            '• المحاسب السابق: ${dup.previousAccountant}
-'
+            'تم رفع هذه الفاتورة مسبقاً:\n'
+            '• التسوية السابقة: ${dup.previousSettlementNo}\n'
+            '• رقم أوراكل: ${dup.previousOracleNo}\n'
+            '• المحاسب السابق: ${dup.previousAccountant}\n'
             '• صاحب العهدة السابق: ${dup.previousCustodian}',
           ),
           actions: [
@@ -435,12 +431,9 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         builder: (_) => AlertDialog(
           title: const Text('عدم تطابق مبلغ التسوية'),
           content: Text(
-            'لا يمكن الحفظ لوجود فرق:
-'
-            '• مبلغ العهدة: ${custody.toStringAsFixed(2)}
-'
-            '• إجمالي الفواتير: ${_sumTotal.toStringAsFixed(2)}
-'
+            'لا يمكن الحفظ لوجود فرق:\n'
+            '• مبلغ العهدة: ${custody.toStringAsFixed(2)}\n'
+            '• إجمالي الفواتير: ${_sumTotal.toStringAsFixed(2)}\n'
             '• الفرق: ${(_sumTotal - custody).toStringAsFixed(2)}',
           ),
           actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('مراجعة'))],
@@ -458,8 +451,7 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         builder: (_) => AlertDialog(
           backgroundColor: const Color(0xFFFEF2F2),
           title: const Text('رقم العهدة في أوراكل مكرر!', style: TextStyle(color: Colors.red)),
-          content: Text('محفوظ سابقاً بواسطة المحاسب: ${oracleDup.previousAccountant}
-بتاريخ: $dtStr'),
+          content: Text('محفوظ سابقاً بواسطة المحاسب: ${oracleDup.previousAccountant}\nبتاريخ: $dtStr'),
           actions: [FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(context), child: const Text('إغلاق'))],
         ),
       );
@@ -677,8 +669,7 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'آخر تسوية محفوظة (${_lastSaved!.settlementNo}):
-'
+                'آخر تسوية محفوظة (${_lastSaved!.settlementNo}):\n'
                 'قبل الضريبة: ${_lastSaved!.totalInvoicesSubtotal.toStringAsFixed(2)} | '
                 'الضريبة: ${_lastSaved!.totalInvoicesVat.toStringAsFixed(2)} | '
                 'الإجمالي: ${_lastSaved!.totalInvoicesAmount.toStringAsFixed(2)} ر.س',
@@ -721,8 +712,7 @@ class SettlementsTab extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: ListTile(
                 title: Text('${s.settlementNo} | أوراكل: ${s.oracleCustodyNo}'),
-                subtitle: Text('${s.projectName} - ${s.custodianName} (${s.custodianFileNo})
-ضريبة: ${s.totalInvoicesVat.toStringAsFixed(2)} | الإجمالي: ${s.totalInvoicesAmount.toStringAsFixed(2)}'),
+                subtitle: Text('${s.projectName} - ${s.custodianName} (${s.custodianFileNo})\nضريبة: ${s.totalInvoicesVat.toStringAsFixed(2)} | الإجمالي: ${s.totalInvoicesAmount.toStringAsFixed(2)}'),
               ),
             );
           },
