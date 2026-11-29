@@ -1,0 +1,29 @@
+name: petty_cash_guard
+description: Petty Cash Guard - نظام رقابة فواتير العهد النقدية ومنع التكرار (نسخة اختبار محلي)
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  mobile_scanner: ^6.0.2
+  image_picker: ^1.1.2
+  excel: ^4.0.6
+  path_provider: ^2.1.4
+  share_plus: ^10.0.2
+  crypto: ^3.0.5
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
