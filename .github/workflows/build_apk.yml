@@ -18,14 +18,15 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Setup Latest Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
           channel: 'stable'
 
       - name: Initialize Android files
-        run: flutter create --platforms=android --org com.pettycashguard --project-name petty_cash_guard .
+        run: |
+          flutter create --platforms=android --org com.pettycashguard --project-name petty_cash_guard .
+          sed -i 's/compileSdk = .*/compileSdk = 36/g; s/compileSdkVersion .*/compileSdkVersion 36/g' android/app/build.gradle*
 
       - name: Install dependencies
         run: flutter pub get
