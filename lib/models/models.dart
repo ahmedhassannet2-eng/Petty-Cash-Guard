@@ -1,3 +1,46 @@
+class AppUserModel {
+  final String id;
+  final String fullName;
+  final String email;
+  final String passwordHash;
+  final String role; // 'admin' or 'accountant'
+  final bool isActive;
+  final DateTime createdAt;
+
+  AppUserModel({
+    required this.id,
+    required this.fullName,
+    required this.email,
+    required this.passwordHash,
+    required this.role,
+    required this.isActive,
+    required this.createdAt,
+  });
+
+  bool get isAdmin => role == 'admin';
+
+  factory AppUserModel.fromMap(Map<String, dynamic> map) => AppUserModel(
+        id: (map['id'] ?? '').toString(),
+        fullName: (map['fullName'] ?? '').toString(),
+        email: (map['email'] ?? '').toString(),
+        passwordHash: (map['passwordHash'] ?? '').toString(),
+        role: (map['role'] ?? 'accountant').toString(),
+        isActive: (map['isActive'] ?? true) as bool,
+        createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
+            DateTime.now(),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'fullName': fullName,
+        'email': email,
+        'passwordHash': passwordHash,
+        'role': role,
+        'isActive': isActive,
+        'createdAt': createdAt.toIso8601String(),
+      };
+}
+
 class ProjectModel {
   final String id;
   final String code;
@@ -103,6 +146,7 @@ class SettlementModel {
   final double totalInvoicesVat;
   final double totalInvoicesAmount;
   final String accountantName;
+  final String accountantEmail;
   final DateTime createdAt;
   final List<InvoiceItemModel> invoices;
 
@@ -119,6 +163,7 @@ class SettlementModel {
     required this.totalInvoicesVat,
     required this.totalInvoicesAmount,
     required this.accountantName,
+    required this.accountantEmail,
     required this.createdAt,
     required this.invoices,
   });
@@ -138,6 +183,7 @@ class SettlementModel {
         totalInvoicesAmount:
             ((map['totalInvoicesAmount'] ?? 0) as num).toDouble(),
         accountantName: (map['accountantName'] ?? '').toString(),
+        accountantEmail: (map['accountantEmail'] ?? '').toString(),
         createdAt:
             DateTime.tryParse(map['createdAt']?.toString() ?? '') ?? DateTime.now(),
         invoices: (map['invoices'] as List<dynamic>? ?? [])
@@ -158,6 +204,7 @@ class SettlementModel {
         'totalInvoicesVat': totalInvoicesVat,
         'totalInvoicesAmount': totalInvoicesAmount,
         'accountantName': accountantName,
+        'accountantEmail': accountantEmail,
         'createdAt': createdAt.toIso8601String(),
         'invoices': invoices.map((e) => e.toMap()).toList(),
       };
@@ -174,6 +221,7 @@ class DuplicateAlertModel {
   final String previousAccountant;
   final String previousCustodian;
   final String attemptedByAccountant;
+  final String attemptedByEmail;
   final String attemptedCustodian;
   final DateTime detectedAt;
 
@@ -188,6 +236,7 @@ class DuplicateAlertModel {
     required this.previousAccountant,
     required this.previousCustodian,
     required this.attemptedByAccountant,
+    required this.attemptedByEmail,
     required this.attemptedCustodian,
     required this.detectedAt,
   });
@@ -204,6 +253,7 @@ class DuplicateAlertModel {
         previousAccountant: (map['previousAccountant'] ?? '').toString(),
         previousCustodian: (map['previousCustodian'] ?? '').toString(),
         attemptedByAccountant: (map['attemptedByAccountant'] ?? '').toString(),
+        attemptedByEmail: (map['attemptedByEmail'] ?? '').toString(),
         attemptedCustodian: (map['attemptedCustodian'] ?? '').toString(),
         detectedAt: DateTime.tryParse(map['detectedAt']?.toString() ?? '') ??
             DateTime.now(),
@@ -220,6 +270,7 @@ class DuplicateAlertModel {
         'previousAccountant': previousAccountant,
         'previousCustodian': previousCustodian,
         'attemptedByAccountant': attemptedByAccountant,
+        'attemptedByEmail': attemptedByEmail,
         'attemptedCustodian': attemptedCustodian,
         'detectedAt': detectedAt.toIso8601String(),
       };

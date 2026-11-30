@@ -1,21 +1,49 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 
 class LocalDatabaseService extends ChangeNotifier {
-  static const _kProjects = 'pcg_projects';
-  static const _kCustodians = 'pcg_custodians';
-  static const _kSettlements = 'pcg_settlements';
-  static const _kAlerts = 'pcg_alerts';
+  static const _kUsers = 'pcg_users_v2';
+  static const _kProjects = 'pcg_projects_v2';
+  static const _kCustodians = 'pcg_custodians_v2';
+  static const _kSettlements = 'pcg_settlements_v2';
+  static const _kAlerts = 'pcg_alerts_v2';
 
+  List<AppUserModel> users = [];
   List<ProjectModel> projects = [];
   List<CustodianModel> custodians = [];
   List<SettlementModel> settlements = [];
   List<DuplicateAlertModel> alerts = [];
 
+  static String hashPassword(String raw) {
+    return sha256.convert(utf8.encode('PCG_SALT_${raw.trim()}')).toString();
+  }
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+
+    final uRaw = prefs.getString(_kUsers);
+    if (uRaw != null) {
+      users = (jsonDecode(uRaw) as List)
+          .map((e) => AppUserModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    if (users.isEmpty) {
+      users = [
+        AppUserModel(
+          id: 'admin-1',
+          fullName: 'مدير النظام الرئيسي',
+          email: 'admin@pettycash.com',
+          passwordHash: hashPassword('123456'),
+          role: 'admin',
+          isActive: true,
+          createdAt: DateTime.now(),
+        ),
+      ];
+      await _persist(_kUsers, users.map((e) => e.toMap()).toList());
+    }
 
     final pRaw = prefs.getString(_kProjects);
     if (pRaw != null) {
@@ -23,7 +51,6 @@ class LocalDatabaseService extends ChangeNotifier {
           .map((e) => ProjectModel.fromMap(Map<String, dynamic>.from(e)))
           .toList();
     } else {
-      // Sample initial projects for quick testing
       projects = [
         ProjectModel(id: '1', code: 'PRJ-101', name: 'مشروع معادن رأس الخير'),
         ProjectModel(id: '2', code: 'PRJ-102', name: 'مشروع الوطنية'),
@@ -66,6 +93,96 @@ class LocalDatabaseService extends ChangeNotifier {
     await prefs.setString(key, jsonEncode(data));
   }
 
+  // ==================== USER AUTH & MANAGEMENT ====================
+  AppUserModel? authenticate(String email, String password) {
+    final cleanEmail = email.trim().toLowerCase();
+    final hash = hashPassword(password);
+    for (final u in users) {
+      if (u.email.toLowerCase() == cleanEmail && u.passwordHash == hash) {
+        return u;
+      }
+    }
+    return null;
+  }
+
+  Future<String?> createUser({
+    required String fullName,
+    required String email,
+    required String password,
+    required String role,
+  }) async {
+    final cleanName = fullName.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanPass = password.trim();
+
+    if (cleanName.isEmpty) return 'يرجى إدخال الاسم الكامل للمستخدم';
+    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      return 'يرجى إدخال بريد إلكتروني صحيح';
+    }
+    if (cleanPass.length < 4) {
+      return 'كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل';
+    }
+
+    final exists = users.where((u) => u.email.toLowerCase() == cleanEmail);
+    if (exists.isNotEmpty) {
+      return 'البريد الإلكتروني ($cleanEmail) مسجل مسبقاً للمستخدم: ${exists.first.fullName}';
+    }
+
+    users.add(AppUserModel(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      fullName: cleanName,
+      email: cleanEmail,
+      passwordHash: hashPassword(cleanPass),
+      role: role,
+      isActive: true,
+      createdAt: DateTime.now(),
+    ));
+    await _persist(_kUsers, users.map((e) => e.toMap()).toList());
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> toggleUserActive(String userId) async {
+    for (int i = 0; i < users.length; i++) {
+      if (users[i].id == userId && users[i].id != 'admin-1') {
+        final u = users[i];
+        users[i] = AppUserModel(
+          id: u.id,
+          fullName: u.fullName,
+          email: u.email,
+          passwordHash: u.passwordHash,
+          role: u.role,
+          isActive: !u.isActive,
+          createdAt: u.createdAt,
+        );
+        break;
+      }
+    }
+    await _persist(_kUsers, users.map((e) => e.toMap()).toList());
+    notifyListeners();
+  }
+
+  Future<void> resetUserPassword(String userId, String newPassword) async {
+    for (int i = 0; i < users.length; i++) {
+      if (users[i].id == userId) {
+        final u = users[i];
+        users[i] = AppUserModel(
+          id: u.id,
+          fullName: u.fullName,
+          email: u.email,
+          passwordHash: hashPassword(newPassword),
+          role: u.role,
+          isActive: u.isActive,
+          createdAt: u.createdAt,
+        );
+        break;
+      }
+    }
+    await _persist(_kUsers, users.map((e) => e.toMap()).toList());
+    notifyListeners();
+  }
+
+  // ==================== PROJECTS & CUSTODIANS ====================
   Future<String?> addProject(String code, String name) async {
     final cleanCode = code.trim().toUpperCase();
     final exists = projects.where((p) => p.code.toUpperCase() == cleanCode);
@@ -98,6 +215,7 @@ class LocalDatabaseService extends ChangeNotifier {
     return null;
   }
 
+  // ==================== DUPLICATE CHECKS ====================
   DuplicateCheckResult checkOracleCustodyNo(String oracleNo) {
     final clean = oracleNo.trim();
     for (final s in settlements) {
@@ -106,7 +224,7 @@ class LocalDatabaseService extends ChangeNotifier {
           isDuplicate: true,
           previousSettlementNo: s.settlementNo,
           previousOracleNo: s.oracleCustodyNo,
-          previousAccountant: s.accountantName,
+          previousAccountant: '${s.accountantName} (${s.accountantEmail})',
           previousCustodian: s.custodianName,
           previousDate: s.createdAt,
         );
@@ -123,7 +241,7 @@ class LocalDatabaseService extends ChangeNotifier {
             isDuplicate: true,
             previousSettlementNo: s.settlementNo,
             previousOracleNo: s.oracleCustodyNo,
-            previousAccountant: s.accountantName,
+            previousAccountant: '${s.accountantName} (${s.accountantEmail})',
             previousCustodian: s.custodianName,
             previousDate: s.createdAt,
           );

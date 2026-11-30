@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'models/models.dart';
+import 'screens/qr_scanner_screen.dart';
 import 'services/excel_export_service.dart';
 import 'services/local_database_service.dart';
+import 'utils/qr_image_decoder.dart';
 import 'utils/zatca_qr_parser.dart';
 
 Future<void> main() async {
@@ -49,59 +50,154 @@ class LoginGate extends StatefulWidget {
 }
 
 class _LoginGateState extends State<LoginGate> {
-  final _nameCtrl = TextEditingController();
-  String? _accountantName;
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  bool _obscurePass = true;
+  AppUserModel? _currentUser;
+
+  void _login() {
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text;
+    if (email.isEmpty || pass.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى إدخال البريد الإلكتروني وكلمة المرور'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final user = widget.db.authenticate(email, pass);
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('البريد الإلكتروني أو كلمة المرور غير صحيحة'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (!user.isActive) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('هذا الحساب موقوف من قبل مدير النظام'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    _passCtrl.clear();
+    setState(() => _currentUser = user);
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (_accountantName != null) {
+    if (_currentUser != null) {
       return HomeShell(
         db: widget.db,
-        accountantName: _accountantName!,
-        onLogout: () => setState(() => _accountantName = null),
+        currentUser: _currentUser!,
+        onLogout: () => setState(() => _currentUser = null),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F2547),
+      backgroundColor: const Color(0xFF0B2C66),
       body: Center(
-        child: Card(
-          margin: const EdgeInsets.all(24),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.lock_outline, size: 56, color: Color(0xFF1B365D)),
-                const SizedBox(height: 12),
-                const Text(
-                  'Petty Cash Guard',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                const Text('نظام رقابة فواتير العهد النقدية (نسخة محلية)'),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم المحاسب المستخدم للتطبيق',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Card(
+            elevation: 6,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      'assets/icon/app_icon.png',
+                      width: 92,
+                      height: 92,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () {
-                      if (_nameCtrl.text.trim().isNotEmpty) {
-                        setState(() => _accountantName = _nameCtrl.text.trim());
-                      }
-                    },
-                    child: const Text('دخول'),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Petty Cash Guard',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  const Text(
+                    'نظام رقابة فواتير العهد النقدية',
+                    style: TextStyle(color: Colors.black54),
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(
+                      labelText: 'البريد الإلكتروني',
+                      hintText: 'admin@pettycash.com',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _passCtrl,
+                    obscureText: _obscurePass,
+                    textDirection: TextDirection.ltr,
+                    onSubmitted: (_) => _login(),
+                    decoration: InputDecoration(
+                      labelText: 'كلمة المرور',
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(_obscurePass
+                            ? Icons.visibility_off
+                            : Icons.visibility),
+                        onPressed: () =>
+                            setState(() => _obscurePass = !_obscurePass),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1B365D),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: _login,
+                      icon: const Icon(Icons.login),
+                      label: const Text('تسجيل الدخول', style: TextStyle(fontSize: 16)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'حساب المدير الافتراضي للتجربة:
+'
+                      'البريد: admin@pettycash.com  |  كلمة المرور: 123456
+'
+                      '(يمكنك إنشاء حسابات المحاسبين من تبويب الإعدادات بالداخل)',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: Colors.black87),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -112,13 +208,13 @@ class _LoginGateState extends State<LoginGate> {
 
 class HomeShell extends StatefulWidget {
   final LocalDatabaseService db;
-  final String accountantName;
+  final AppUserModel currentUser;
   final VoidCallback onLogout;
 
   const HomeShell({
     super.key,
     required this.db,
-    required this.accountantName,
+    required this.currentUser,
     required this.onLogout,
   });
 
@@ -135,22 +231,34 @@ class _HomeShellState extends State<HomeShell> {
       listenable: widget.db,
       builder: (context, _) {
         final pages = [
-          NewSettlementTab(db: widget.db, accountantName: widget.accountantName),
+          NewSettlementTab(db: widget.db, currentUser: widget.currentUser),
           SettlementsTab(db: widget.db),
           AlertsTab(db: widget.db),
-          MasterDataTab(db: widget.db),
+          MasterDataTab(db: widget.db, currentUser: widget.currentUser),
         ];
 
         return Scaffold(
           appBar: AppBar(
             backgroundColor: const Color(0xFF1B365D),
             foregroundColor: Colors.white,
-            title: Text('Petty Cash Guard | ${widget.accountantName}'),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.currentUser.fullName,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  widget.currentUser.email,
+                  style: const TextStyle(fontSize: 11, color: Colors.white70),
+                ),
+              ],
+            ),
             actions: [
               IconButton(
                 onPressed: widget.onLogout,
                 icon: const Icon(Icons.logout),
-                tooltip: 'تبديل المحاسب',
+                tooltip: 'تسجيل الخروج',
               ),
             ],
           ),
@@ -166,7 +274,7 @@ class _HomeShellState extends State<HomeShell> {
               NavigationDestination(
                   icon: Icon(Icons.notifications_active), label: 'التكرارات'),
               NavigationDestination(
-                  icon: Icon(Icons.settings), label: 'المشاريع والعهد'),
+                  icon: Icon(Icons.admin_panel_settings), label: 'الإعدادات'),
             ],
           ),
         );
@@ -177,8 +285,12 @@ class _HomeShellState extends State<HomeShell> {
 
 class NewSettlementTab extends StatefulWidget {
   final LocalDatabaseService db;
-  final String accountantName;
-  const NewSettlementTab({super.key, required this.db, required this.accountantName});
+  final AppUserModel currentUser;
+  const NewSettlementTab({
+    super.key,
+    required this.db,
+    required this.currentUser,
+  });
 
   @override
   State<NewSettlementTab> createState() => _NewSettlementTabState();
@@ -196,6 +308,7 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
 
   final List<InvoiceItemModel> _invoices = [];
   SettlementModel? _lastSaved;
+  bool _isDecodingGallery = false;
 
   double get _sumSubtotal => _invoices.fold(0.0, (s, i) => s + i.subtotal);
   double get _sumVat => _invoices.fold(0.0, (s, i) => s + i.vatAmount);
@@ -215,13 +328,13 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
     }
     final res = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const _ScannerPage()),
+      MaterialPageRoute(builder: (_) => const QrScannerScreen()),
     );
-    if (res == null) return;
+    if (res == null || res is! Map) return;
     if (res['hasQr'] == true && res['rawQr'] != null) {
-      await _handleQr(res['rawQr'] as String, res['imagePath'] as String?);
+      await _handleQr(res['rawQr'].toString(), res['imagePath']?.toString());
     } else {
-      await _manualDialog(imagePath: res['imagePath'] as String?);
+      await _manualDialog(imagePath: res['imagePath']?.toString());
     }
   }
 
@@ -230,18 +343,26 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
       _snack('الحد الأقصى 20 فاتورة في التسوية الواحدة', err: true);
       return;
     }
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1800,
+      maxHeight: 1800,
+    );
     if (file == null) return;
-    final ctrl = MobileScannerController();
-    final cap = await ctrl.analyzeImage(file.path);
-    await ctrl.dispose();
-    final raw = (cap != null && cap.barcodes.isNotEmpty)
-        ? cap.barcodes.first.rawValue
-        : null;
-    if (raw != null && raw.isNotEmpty) {
-      await _handleQr(raw, file.path);
+
+    setState(() => _isDecodingGallery = true);
+    String? rawQr;
+    try {
+      final bytes = await file.readAsBytes();
+      rawQr = QrImageDecoder.decodeFromImageBytes(bytes);
+    } finally {
+      if (mounted) setState(() => _isDecodingGallery = false);
+    }
+
+    if (rawQr != null && rawQr.isNotEmpty) {
+      await _handleQr(rawQr, file.path);
     } else {
-      _snack('لا يوجد QR في الصورة — ستُضاف بعلامة حمراء');
+      _snack('لم يتم التعرف على QR في الصورة — ستُضاف بعلامة حمراء');
       await _manualDialog(imagePath: file.path);
     }
   }
@@ -267,7 +388,8 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         previousOracleNo: dup.previousOracleNo ?? '',
         previousAccountant: dup.previousAccountant ?? '',
         previousCustodian: dup.previousCustodian ?? '',
-        attemptedByAccountant: widget.accountantName,
+        attemptedByAccountant: widget.currentUser.fullName,
+        attemptedByEmail: widget.currentUser.email,
         attemptedCustodian: _custodianNameCtrl.text.trim(),
         detectedAt: DateTime.now(),
       ));
@@ -279,10 +401,14 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
           title: const Text('تم رفض الفاتورة — مكررة!',
               style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           content: Text(
-            'تم رفع هذه الفاتورة مسبقاً:\n'
-            '• التسوية السابقة: ${dup.previousSettlementNo}\n'
-            '• رقم أوراكل: ${dup.previousOracleNo}\n'
-            '• المحاسب السابق: ${dup.previousAccountant}\n'
+            'تم رفع هذه الفاتورة مسبقاً:
+'
+            '• التسوية السابقة: ${dup.previousSettlementNo}
+'
+            '• رقم أوراكل: ${dup.previousOracleNo}
+'
+            '• المحاسب السابق: ${dup.previousAccountant}
+'
             '• صاحب العهدة السابق: ${dup.previousCustodian}',
           ),
           actions: [
@@ -314,20 +440,47 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('تأكيد بيانات فاتورة QR'),
+        title: const Row(
+          children: [
+            Icon(Icons.qr_code_2, color: Colors.green),
+            SizedBox(width: 8),
+            Expanded(child: Text('تمت قراءة QR بنجاح')),
+          ],
+        ),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: invNoCtrl, decoration: const InputDecoration(labelText: 'رقم الفاتورة *')),
-            TextField(controller: sellerCtrl, decoration: const InputDecoration(labelText: 'المورد')),
-            TextField(controller: vatNoCtrl, decoration: const InputDecoration(labelText: 'الرقم الضريبي')),
-            TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'التاريخ')),
-            TextField(controller: vatCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'قيمة الضريبة')),
-            TextField(controller: totCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الإجمالي شامل الضريبة *')),
+            TextField(
+                controller: invNoCtrl,
+                decoration: const InputDecoration(labelText: 'رقم الفاتورة *')),
+            TextField(
+                controller: sellerCtrl,
+                decoration: const InputDecoration(labelText: 'المورد')),
+            TextField(
+                controller: vatNoCtrl,
+                decoration: const InputDecoration(labelText: 'الرقم الضريبي')),
+            TextField(
+                controller: dateCtrl,
+                decoration: const InputDecoration(labelText: 'التاريخ')),
+            TextField(
+                controller: vatCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'قيمة الضريبة')),
+            TextField(
+                controller: totCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                    labelText: 'الإجمالي شامل الضريبة *')),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('إضافة')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('إضافة')),
         ],
       ),
     );
@@ -338,7 +491,9 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         _invoices.add(InvoiceItemModel(
           sequence: _invoices.length + 1,
           hasQr: true,
-          invoiceNo: invNoCtrl.text.trim().isEmpty ? 'INV-${_invoices.length + 1}' : invNoCtrl.text.trim(),
+          invoiceNo: invNoCtrl.text.trim().isEmpty
+              ? 'INV-${_invoices.length + 1}'
+              : invNoCtrl.text.trim(),
           sellerName: sellerCtrl.text.trim(),
           vatNumber: vatNoCtrl.text.trim(),
           invoiceDate: dateCtrl.text.trim(),
@@ -357,27 +512,50 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
     final invNoCtrl = TextEditingController();
     final sellerCtrl = TextEditingController();
     final vatNoCtrl = TextEditingController();
-    final dateCtrl = TextEditingController(text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    final dateCtrl = TextEditingController(
+        text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
     final vatCtrl = TextEditingController(text: '0.00');
     final totCtrl = TextEditingController();
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('فاتورة بدون QR (علامة حمراء)', style: TextStyle(color: Colors.red)),
+        title: const Text('فاتورة بدون QR (علامة حمراء)',
+            style: TextStyle(color: Colors.red)),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: invNoCtrl, decoration: const InputDecoration(labelText: 'رقم الفاتورة *')),
-            TextField(controller: sellerCtrl, decoration: const InputDecoration(labelText: 'المورد *')),
-            TextField(controller: vatNoCtrl, decoration: const InputDecoration(labelText: 'الرقم الضريبي')),
-            TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'التاريخ *')),
-            TextField(controller: vatCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'قيمة الضريبة')),
-            TextField(controller: totCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الإجمالي *')),
+            TextField(
+                controller: invNoCtrl,
+                decoration: const InputDecoration(labelText: 'رقم الفاتورة *')),
+            TextField(
+                controller: sellerCtrl,
+                decoration: const InputDecoration(labelText: 'المورد *')),
+            TextField(
+                controller: vatNoCtrl,
+                decoration: const InputDecoration(labelText: 'الرقم الضريبي')),
+            TextField(
+                controller: dateCtrl,
+                decoration: const InputDecoration(labelText: 'التاريخ *')),
+            TextField(
+                controller: vatCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'قيمة الضريبة')),
+            TextField(
+                controller: totCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'الإجمالي *')),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(context, true), child: const Text('إضافة')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('إضافة')),
         ],
       ),
     );
@@ -393,7 +571,8 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
       );
       final dup = widget.db.checkInvoiceDuplicate(fp);
       if (dup.isDuplicate) {
-        _snack('فاتورة يدوية مكررة! مسجلة سابقاً في ${dup.previousSettlementNo}', err: true);
+        _snack('فاتورة يدوية مكررة! مسجلة سابقاً في ${dup.previousSettlementNo}',
+            err: true);
         return;
       }
       setState(() {
@@ -422,7 +601,8 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
     final custody = double.tryParse(_custodyAmountCtrl.text.trim()) ?? 0.0;
     final oracleNo = _oracleNoCtrl.text.trim();
     if (custody <= 0 || oracleNo.isEmpty || _invoices.isEmpty) {
-      _snack('أكمل مبلغ العهدة ورقم أوراكل وأضف فاتورة واحدة على الأقل', err: true);
+      _snack('أكمل مبلغ العهدة ورقم أوراكل وأضف فاتورة واحدة على الأقل',
+          err: true);
       return;
     }
     if ((_sumTotal - custody).abs() > 0.01) {
@@ -431,12 +611,19 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         builder: (_) => AlertDialog(
           title: const Text('عدم تطابق مبلغ التسوية'),
           content: Text(
-            'لا يمكن الحفظ لوجود فرق:\n'
-            '• مبلغ العهدة: ${custody.toStringAsFixed(2)}\n'
-            '• إجمالي الفواتير: ${_sumTotal.toStringAsFixed(2)}\n'
+            'لا يمكن الحفظ لوجود فرق:
+'
+            '• مبلغ العهدة: ${custody.toStringAsFixed(2)}
+'
+            '• إجمالي الفواتير: ${_sumTotal.toStringAsFixed(2)}
+'
             '• الفرق: ${(_sumTotal - custody).toStringAsFixed(2)}',
           ),
-          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('مراجعة'))],
+          actions: [
+            FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('مراجعة'))
+          ],
         ),
       );
       return;
@@ -450,9 +637,17 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         context: context,
         builder: (_) => AlertDialog(
           backgroundColor: const Color(0xFFFEF2F2),
-          title: const Text('رقم العهدة في أوراكل مكرر!', style: TextStyle(color: Colors.red)),
-          content: Text('محفوظ سابقاً بواسطة المحاسب: ${oracleDup.previousAccountant}\nبتاريخ: $dtStr'),
-          actions: [FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(context), child: const Text('إغلاق'))],
+          title: const Text('رقم العهدة في أوراكل مكرر!',
+              style: TextStyle(color: Colors.red)),
+          content: Text(
+              'محفوظ سابقاً بواسطة المحاسب: ${oracleDup.previousAccountant}
+بتاريخ: $dtStr'),
+          actions: [
+            FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إغلاق'))
+          ],
         ),
       );
       return;
@@ -470,9 +665,10 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
       totalInvoicesSubtotal: _sumSubtotal,
       totalInvoicesVat: _sumVat,
       totalInvoicesAmount: _sumTotal,
-      accountantName: widget.accountantName,
+      accountantName: widget.currentUser.fullName,
+      accountantEmail: widget.currentUser.email,
       createdAt: DateTime.now(),
-      invoices: List.from(_invoices),
+      invoices: List<InvoiceItemModel>.from(_invoices),
     );
     await widget.db.saveSettlement(s);
     setState(() {
@@ -525,7 +721,8 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
                       _custodianNameCtrl.text = c.name;
                     }),
                     fieldViewBuilder: (ctx, ctrl, focus, _) {
-                      if (_fileNoCtrl.text.isNotEmpty && ctrl.text != _fileNoCtrl.text) {
+                      if (_fileNoCtrl.text.isNotEmpty &&
+                          ctrl.text != _fileNoCtrl.text) {
                         ctrl.text = _fileNoCtrl.text;
                       }
                       return TextField(
@@ -533,7 +730,9 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
                         focusNode: focus,
                         onChanged: (val) {
                           _fileNoCtrl.text = val;
-                          final hit = widget.db.custodians.where((c) => c.fileNo == val.trim()).toList();
+                          final hit = widget.db.custodians
+                              .where((c) => c.fileNo == val.trim())
+                              .toList();
                           if (hit.isNotEmpty) {
                             setState(() {
                               _selectedCustodian = hit.first;
@@ -541,7 +740,9 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
                             });
                           }
                         },
-                        decoration: const InputDecoration(labelText: 'رقم الملف الوظيفي *', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'رقم الملف الوظيفي *',
+                            border: OutlineInputBorder()),
                       );
                     },
                   ),
@@ -559,14 +760,17 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
                       _custodianNameCtrl.text = c.name;
                     }),
                     fieldViewBuilder: (ctx, ctrl, focus, _) {
-                      if (_custodianNameCtrl.text.isNotEmpty && ctrl.text != _custodianNameCtrl.text) {
+                      if (_custodianNameCtrl.text.isNotEmpty &&
+                          ctrl.text != _custodianNameCtrl.text) {
                         ctrl.text = _custodianNameCtrl.text;
                       }
                       return TextField(
                         controller: ctrl,
                         focusNode: focus,
                         onChanged: (val) => _custodianNameCtrl.text = val,
-                        decoration: const InputDecoration(labelText: 'اسم صاحب العهدة *', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'اسم صاحب العهدة *',
+                            border: OutlineInputBorder()),
                       );
                     },
                   ),
@@ -577,15 +781,20 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
                 Expanded(
                   child: TextField(
                     controller: _custodyAmountCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'مبلغ العهدة كامل *', border: OutlineInputBorder()),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                        labelText: 'مبلغ العهدة كامل *',
+                        border: OutlineInputBorder()),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     controller: _oracleNoCtrl,
-                    decoration: const InputDecoration(labelText: 'رقم العهدة بأوراكل *', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                        labelText: 'رقم العهدة بأوراكل *',
+                        border: OutlineInputBorder()),
                   ),
                 ),
               ]),
@@ -604,9 +813,15 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
           const SizedBox(width: 8),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: _pickGallery,
-              icon: const Icon(Icons.photo_library),
-              label: const Text('من المعرض'),
+              onPressed: _isDecodingGallery ? null : _pickGallery,
+              icon: _isDecodingGallery
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.photo_library),
+              label: Text(_isDecodingGallery ? 'جاري الفحص...' : 'من المعرض'),
             ),
           ),
         ]),
@@ -625,17 +840,23 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
               ],
               rows: [
                 ..._invoices.asMap().entries.map((e) => DataRow(
-                      color: !e.value.hasQr ? WidgetStateProperty.all(const Color(0xFFFEF2F2)) : null,
+                      color: !e.value.hasQr
+                          ? WidgetStateProperty.all(const Color(0xFFFEF2F2))
+                          : null,
                       cells: [
                         DataCell(Text('${e.value.sequence}')),
                         DataCell(Text(e.value.hasQr ? 'QR' : 'بدون QR',
-                            style: TextStyle(color: e.value.hasQr ? Colors.green : Colors.red))),
+                            style: TextStyle(
+                                color: e.value.hasQr
+                                    ? Colors.green
+                                    : Colors.red))),
                         DataCell(Text(e.value.invoiceNo)),
                         DataCell(Text(e.value.vatAmount.toStringAsFixed(2))),
                         DataCell(Text(e.value.totalAmount.toStringAsFixed(2))),
                         DataCell(IconButton(
                           icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () => setState(() => _invoices.removeAt(e.key)),
+                          onPressed: () =>
+                              setState(() => _invoices.removeAt(e.key)),
                         )),
                       ],
                     )),
@@ -644,10 +865,13 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
                     color: WidgetStateProperty.all(const Color(0xFFE2E8F0)),
                     cells: [
                       const DataCell(Text('')),
-                      const DataCell(Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.bold))),
+                      const DataCell(Text('الإجمالي',
+                          style: TextStyle(fontWeight: FontWeight.bold))),
                       DataCell(Text('${_invoices.length} فاتورة')),
-                      DataCell(Text(_sumVat.toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.bold))),
-                      DataCell(Text(_sumTotal.toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.bold))),
+                      DataCell(Text(_sumVat.toStringAsFixed(2),
+                          style: const TextStyle(fontWeight: FontWeight.bold))),
+                      DataCell(Text(_sumTotal.toStringAsFixed(2),
+                          style: const TextStyle(fontWeight: FontWeight.bold))),
                       const DataCell(Text('')),
                     ],
                   ),
@@ -657,7 +881,9 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+          style: FilledButton.styleFrom(
+              backgroundColor: Colors.green.shade700,
+              padding: const EdgeInsets.symmetric(vertical: 14)),
           onPressed: _save,
           icon: const Icon(Icons.save),
           label: const Text('حفظ التسوية'),
@@ -669,7 +895,8 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'آخر تسوية محفوظة (${_lastSaved!.settlementNo}):\n'
+                'آخر تسوية محفوظة (${_lastSaved!.settlementNo}):
+'
                 'قبل الضريبة: ${_lastSaved!.totalInvoicesSubtotal.toStringAsFixed(2)} | '
                 'الضريبة: ${_lastSaved!.totalInvoicesVat.toStringAsFixed(2)} | '
                 'الإجمالي: ${_lastSaved!.totalInvoicesAmount.toStringAsFixed(2)} ر.س',
@@ -693,11 +920,14 @@ class SettlementsTab extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.all(12),
         child: Row(children: [
-          Expanded(child: Text('التسويات المحفوظة: ${db.settlements.length}', style: const TextStyle(fontWeight: FontWeight.bold))),
+          Expanded(
+              child: Text('التسويات المحفوظة: ${db.settlements.length}',
+                  style: const TextStyle(fontWeight: FontWeight.bold))),
           FilledButton.icon(
             onPressed: db.settlements.isEmpty
                 ? null
-                : () => ExcelExportService.exportFullReport(settlements: db.settlements, alerts: db.alerts),
+                : () => ExcelExportService.exportFullReport(
+                    settlements: db.settlements, alerts: db.alerts),
             icon: const Icon(Icons.table_view),
             label: const Text('تصدير Excel'),
           ),
@@ -712,7 +942,12 @@ class SettlementsTab extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: ListTile(
                 title: Text('${s.settlementNo} | أوراكل: ${s.oracleCustodyNo}'),
-                subtitle: Text('${s.projectName} - ${s.custodianName} (${s.custodianFileNo})\nضريبة: ${s.totalInvoicesVat.toStringAsFixed(2)} | الإجمالي: ${s.totalInvoicesAmount.toStringAsFixed(2)}'),
+                subtitle: Text(
+                    '${s.projectName} - ${s.custodianName} (${s.custodianFileNo})
+'
+                    'المحاسب: ${s.accountantName} (${s.accountantEmail})
+'
+                    'ضريبة: ${s.totalInvoicesVat.toStringAsFixed(2)} | الإجمالي: ${s.totalInvoicesAmount.toStringAsFixed(2)}'),
               ),
             );
           },
@@ -728,7 +963,9 @@ class AlertsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (db.alerts.isEmpty) return const Center(child: Text('لا توجد محاولات تكرار مسجلة'));
+    if (db.alerts.isEmpty) {
+      return const Center(child: Text('لا توجد محاولات تكرار مسجلة'));
+    }
     return ListView.builder(
       itemCount: db.alerts.length,
       itemBuilder: (_, i) {
@@ -739,7 +976,10 @@ class AlertsTab extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.gpp_bad, color: Colors.red),
             title: Text('تكرار: ${a.invoiceNo} (${a.amount.toStringAsFixed(2)})'),
-            subtitle: Text('سابقاً في ${a.previousSettlementNo} بواسطة ${a.previousAccountant} (${a.previousCustodian})'),
+            subtitle: Text(
+                'سابقاً في ${a.previousSettlementNo} بواسطة ${a.previousAccountant} (${a.previousCustodian})
+'
+                'المكتشف: ${a.attemptedByAccountant} (${a.attemptedByEmail})'),
           ),
         );
       },
@@ -749,7 +989,12 @@ class AlertsTab extends StatelessWidget {
 
 class MasterDataTab extends StatefulWidget {
   final LocalDatabaseService db;
-  const MasterDataTab({super.key, required this.db});
+  final AppUserModel currentUser;
+  const MasterDataTab({
+    super.key,
+    required this.db,
+    required this.currentUser,
+  });
 
   @override
   State<MasterDataTab> createState() => _MasterDataTabState();
@@ -761,25 +1006,172 @@ class _MasterDataTabState extends State<MasterDataTab> {
   final _eFile = TextEditingController();
   final _eName = TextEditingController();
 
+  final _uName = TextEditingController();
+  final _uEmail = TextEditingController();
+  final _uPass = TextEditingController();
+  String _uRole = 'accountant';
+
+  void _msg(String text, {bool err = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(text),
+      backgroundColor: err ? Colors.red.shade700 : Colors.green.shade700,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.all(14), children: [
+      // ==================== USER MANAGEMENT (ADMIN ONLY) ====================
+      if (widget.currentUser.isAdmin) ...[
+        Card(
+          color: const Color(0xFFF8FAFC),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.manage_accounts, color: Color(0xFF1B365D)),
+                    SizedBox(width: 8),
+                    Text(
+                      'إدارة حسابات المستخدمين (إيميل ثابت + كلمة سر)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _uName,
+                  decoration: const InputDecoration(
+                    labelText: 'الاسم الكامل للمحاسب *',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _uEmail,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'البريد الإلكتروني الثابت *',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _uPass,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(
+                          labelText: 'كلمة المرور *',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: _uRole,
+                        decoration: const InputDecoration(
+                          labelText: 'الصلاحية',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'accountant', child: Text('محاسب')),
+                          DropdownMenuItem(
+                              value: 'admin', child: Text('مدير نظام')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _uRole = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final err = await widget.db.createUser(
+                      fullName: _uName.text,
+                      email: _uEmail.text,
+                      password: _uPass.text,
+                      role: _uRole,
+                    );
+                    if (err != null) {
+                      _msg(err, err: true);
+                    } else {
+                      _uName.clear();
+                      _uEmail.clear();
+                      _uPass.clear();
+                      _msg('تم إنشاء حساب المستخدم بنجاح');
+                    }
+                  },
+                  icon: const Icon(Icons.person_add),
+                  label: const Text('إنشاء حساب المستخدم'),
+                ),
+                const Divider(height: 20),
+                const Text('المستخدمون المسجلون:',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                ...widget.db.users.map(
+                  (u) => ListTile(
+                    dense: true,
+                    leading: Icon(
+                      u.isAdmin ? Icons.admin_panel_settings : Icons.person,
+                      color: u.isActive ? const Color(0xFF1B365D) : Colors.grey,
+                    ),
+                    title: Text(
+                      '${u.fullName} (${u.isAdmin ? "مدير" : "محاسب"})',
+                      style: TextStyle(
+                        decoration:
+                            u.isActive ? null : TextDecoration.lineThrough,
+                      ),
+                    ),
+                    subtitle: Text(u.email),
+                    trailing: u.id == 'admin-1'
+                        ? const Chip(label: Text('أساسي'))
+                        : Switch(
+                            value: u.isActive,
+                            onChanged: (_) => widget.db.toggleUserActive(u.id),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+
+      // ==================== PROJECTS ====================
       Card(
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(children: [
-            const Text('إضافة مشروع جديد', style: TextStyle(fontWeight: FontWeight.bold)),
-            TextField(controller: _pCode, decoration: const InputDecoration(labelText: 'رقم المشروع')),
-            TextField(controller: _pName, decoration: const InputDecoration(labelText: 'اسم المشروع')),
+            const Text('إضافة مشروع جديد',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            TextField(
+                controller: _pCode,
+                decoration: const InputDecoration(labelText: 'رقم المشروع')),
+            TextField(
+                controller: _pName,
+                decoration: const InputDecoration(labelText: 'اسم المشروع')),
             const SizedBox(height: 8),
             FilledButton(
               onPressed: () async {
+                if (_pCode.text.trim().isEmpty || _pName.text.trim().isEmpty) {
+                  return;
+                }
                 final err = await widget.db.addProject(_pCode.text, _pName.text);
-                if (err != null && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+                if (err != null) {
+                  _msg(err, err: true);
                 } else {
                   _pCode.clear();
                   _pName.clear();
+                  _msg('تمت إضافة المشروع');
                 }
               },
               child: const Text('حفظ المشروع'),
@@ -788,22 +1180,36 @@ class _MasterDataTabState extends State<MasterDataTab> {
         ),
       ),
       const SizedBox(height: 10),
+
+      // ==================== CUSTODIANS ====================
       Card(
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(children: [
-            const Text('إضافة صاحب عهدة جديد', style: TextStyle(fontWeight: FontWeight.bold)),
-            TextField(controller: _eFile, decoration: const InputDecoration(labelText: 'رقم الملف الوظيفي')),
-            TextField(controller: _eName, decoration: const InputDecoration(labelText: 'اسم صاحب العهدة')),
+            const Text('إضافة صاحب عهدة جديد',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            TextField(
+                controller: _eFile,
+                decoration:
+                    const InputDecoration(labelText: 'رقم الملف الوظيفي')),
+            TextField(
+                controller: _eName,
+                decoration:
+                    const InputDecoration(labelText: 'اسم صاحب العهدة')),
             const SizedBox(height: 8),
             FilledButton(
               onPressed: () async {
-                final err = await widget.db.addCustodian(_eFile.text, _eName.text);
-                if (err != null && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: Colors.red));
+                if (_eFile.text.trim().isEmpty || _eName.text.trim().isEmpty) {
+                  return;
+                }
+                final err =
+                    await widget.db.addCustodian(_eFile.text, _eName.text);
+                if (err != null) {
+                  _msg(err, err: true);
                 } else {
                   _eFile.clear();
                   _eName.clear();
+                  _msg('تمت إضافة صاحب العهدة');
                 }
               },
               child: const Text('حفظ صاحب العهدة'),
@@ -812,43 +1218,5 @@ class _MasterDataTabState extends State<MasterDataTab> {
         ),
       ),
     ]);
-  }
-}
-
-class _ScannerPage extends StatefulWidget {
-  const _ScannerPage();
-  @override
-  State<_ScannerPage> createState() => _ScannerPageState();
-}
-
-class _ScannerPageState extends State<_ScannerPage> {
-  bool _done = false;
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('مسح QR الفاتورة')),
-      body: Stack(children: [
-        MobileScanner(onDetect: (cap) {
-          if (_done) return;
-          if (cap.barcodes.isNotEmpty && cap.barcodes.first.rawValue != null) {
-            _done = true;
-            Navigator.pop(context, {'hasQr': true, 'rawQr': cap.barcodes.first.rawValue});
-          }
-        }),
-        Positioned(
-          bottom: 24,
-          left: 20,
-          right: 20,
-          child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () async {
-              final img = await ImagePicker().pickImage(source: ImageSource.camera);
-              if (context.mounted) Navigator.pop(context, {'hasQr': false, 'imagePath': img?.path});
-            },
-            child: const Text('التقاط فاتورة بدون QR (علامة حمراء)'),
-          ),
-        ),
-      ]),
-    );
   }
 }

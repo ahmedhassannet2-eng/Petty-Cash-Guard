@@ -21,6 +21,7 @@ class ExcelExportService {
       TextCellValue('رقم العهدة بأوراكل'),
       TextCellValue('تاريخ الحفظ'),
       TextCellValue('المحاسب المدخل'),
+      TextCellValue('بريد المحاسب'),
       TextCellValue('رقم المشروع'),
       TextCellValue('اسم المشروع'),
       TextCellValue('رقم الملف الوظيفي'),
@@ -43,6 +44,7 @@ class ExcelExportService {
           TextCellValue(s.oracleCustodyNo),
           TextCellValue(dateFmt.format(s.createdAt)),
           TextCellValue(s.accountantName),
+          TextCellValue(s.accountantEmail),
           TextCellValue(s.projectCode),
           TextCellValue(s.projectName),
           TextCellValue(s.custodianFileNo),
@@ -67,6 +69,7 @@ class ExcelExportService {
       TextCellValue('رقم العهدة بأوراكل'),
       TextCellValue('تاريخ الحفظ'),
       TextCellValue('المحاسب'),
+      TextCellValue('بريد المحاسب'),
       TextCellValue('رقم المشروع'),
       TextCellValue('اسم المشروع'),
       TextCellValue('رقم الملف الوظيفي'),
@@ -84,6 +87,7 @@ class ExcelExportService {
         TextCellValue(s.oracleCustodyNo),
         TextCellValue(dateFmt.format(s.createdAt)),
         TextCellValue(s.accountantName),
+        TextCellValue(s.accountantEmail),
         TextCellValue(s.projectCode),
         TextCellValue(s.projectName),
         TextCellValue(s.custodianFileNo),
@@ -108,6 +112,7 @@ class ExcelExportService {
       TextCellValue('المحاسب السابق'),
       TextCellValue('صاحب العهدة السابق'),
       TextCellValue('المحاسب المكتشف'),
+      TextCellValue('بريد المحاسب المكتشف'),
       TextCellValue('صاحب العهدة المقدم للمكرر'),
     ]);
 
@@ -122,6 +127,7 @@ class ExcelExportService {
         TextCellValue(a.previousAccountant),
         TextCellValue(a.previousCustodian),
         TextCellValue(a.attemptedByAccountant),
+        TextCellValue(a.attemptedByEmail),
         TextCellValue(a.attemptedCustodian),
       ]);
     }
@@ -134,7 +140,7 @@ class ExcelExportService {
     if (bytes != null) {
       await file.writeAsBytes(bytes, flush: true);
       await Share.shareXFiles([XFile(file.path)],
-          text: 'تقرير عُهدة جارد الشامل للفواتير والتكرارات');
+          text: 'تقرير Petty Cash Guard الشامل للفواتير والتكرارات');
     }
   }
 }
