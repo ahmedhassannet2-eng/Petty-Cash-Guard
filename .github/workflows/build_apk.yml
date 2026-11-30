@@ -23,15 +23,18 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Fix dependencies and initialize Android
+      - name: Initialize Android and Gradle Config
         run: |
-          sed -i 's/intl:.*/intl: any/' pubspec.yaml
           flutter create --platforms=android --org com.pettycashguard --project-name petty_cash_guard .
           sed -i 's/compileSdk = .*/compileSdk = 36/g; s/compileSdkVersion .*/compileSdkVersion 36/g' android/app/build.gradle*
+          sed -i 's/minSdk = .*/minSdk = 21/g; s/minSdkVersion .*/minSdkVersion 21/g' android/app/build.gradle*
           printf "\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n" >> android/app/build.gradle*
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate App Icon
+        run: dart run flutter_launcher_icons
 
       - name: Build Release APK
         run: flutter build apk --release
