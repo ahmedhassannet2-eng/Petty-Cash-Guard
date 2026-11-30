@@ -3,22 +3,21 @@ import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
 
 class QrImageDecoder {
-  static final DecodeHints _hints = DecodeHints()
-    ..put(DecodeHintType.tryHarder, true);
-
   /// Decodes QR code from an image file's bytes (from Gallery) using multi-pass scaling & cropping
   static String? decodeFromImageBytes(Uint8List bytes) {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return null;
 
-    // Pass 1: Full image resized to max 1400px (HybridBinarizer)
+    // Pass 1: Full image resized to max 1400px
     final p1 = _resizeMax(decoded, 1400);
-    final r1 = _tryDecodeImage(p1, useGlobal: false);
+    final r1 = _tryDecodeImage(p1, useGlobal: false) ??
+        _tryDecodeImage(p1, useGlobal: true);
     if (r1 != null) return r1;
 
-    // Pass 2: Full image resized to max 900px (GlobalHistogramBinarizer for shadows)
+    // Pass 2: Full image resized to max 900px
     final p2 = _resizeMax(decoded, 900);
-    final r2 = _tryDecodeImage(p2, useGlobal: true);
+    final r2 = _tryDecodeImage(p2, useGlobal: false) ??
+        _tryDecodeImage(p2, useGlobal: true);
     if (r2 != null) return r2;
 
     // Pass 3: High-contrast grayscale boost
@@ -54,7 +53,6 @@ class QrImageDecoder {
     required int bytesPerRow,
   }) {
     try {
-      // Crop center 70% square for fast, high-accuracy scanning
       final size = (width < height ? width : height) * 7 ~/ 10;
       final startX = (width - size) ~/ 2;
       final startY = (height - size) ~/ 2;
@@ -71,7 +69,7 @@ class QrImageDecoder {
 
       final source = RGBLuminanceSource(size, size, pixels);
       final bitmap = BinaryBitmap(HybridBinarizer(source));
-      final result = QRCodeReader().decode(bitmap, _hints);
+      final result = QRCodeReader().decode(bitmap);
       return result.text;
     } catch (_) {
       return null;
@@ -103,7 +101,7 @@ class QrImageDecoder {
       final binarizer =
           useGlobal ? GlobalHistogramBinarizer(source) : HybridBinarizer(source);
       final bitmap = BinaryBitmap(binarizer);
-      final result = QRCodeReader().decode(bitmap, _hints);
+      final result = QRCodeReader().decode(bitmap);
       return result.text;
     } catch (_) {
       return null;
