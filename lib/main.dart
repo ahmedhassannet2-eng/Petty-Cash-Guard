@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'models/models.dart';
 import 'screens/qr_scanner_screen.dart';
 import 'services/excel_export_service.dart';
@@ -176,7 +176,8 @@ class _LoginGateState extends State<LoginGate> {
                       ),
                       onPressed: _login,
                       icon: const Icon(Icons.login),
-                      label: const Text('تسجيل الدخول', style: TextStyle(fontSize: 16)),
+                      label: const Text('تسجيل الدخول',
+                          style: TextStyle(fontSize: 16)),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -187,10 +188,8 @@ class _LoginGateState extends State<LoginGate> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Text(
-                      'حساب المدير الافتراضي للتجربة:
-'
-                      'البريد: admin@pettycash.com  |  كلمة المرور: 123456
-'
+                      'حساب المدير الافتراضي للتجربة:\n'
+                      'البريد: admin@pettycash.com  |  كلمة المرور: 123456\n'
                       '(يمكنك إنشاء حسابات المحاسبين من تبويب الإعدادات بالداخل)',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: Colors.black87),
@@ -246,7 +245,8 @@ class _HomeShellState extends State<HomeShell> {
               children: [
                 Text(
                   widget.currentUser.fullName,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 Text(
                   widget.currentUser.email,
@@ -401,14 +401,10 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
           title: const Text('تم رفض الفاتورة — مكررة!',
               style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           content: Text(
-            'تم رفع هذه الفاتورة مسبقاً:
-'
-            '• التسوية السابقة: ${dup.previousSettlementNo}
-'
-            '• رقم أوراكل: ${dup.previousOracleNo}
-'
-            '• المحاسب السابق: ${dup.previousAccountant}
-'
+            'تم رفع هذه الفاتورة مسبقاً:\n'
+            '• التسوية السابقة: ${dup.previousSettlementNo}\n'
+            '• رقم أوراكل: ${dup.previousOracleNo}\n'
+            '• المحاسب السابق: ${dup.previousAccountant}\n'
             '• صاحب العهدة السابق: ${dup.previousCustodian}',
           ),
           actions: [
@@ -611,12 +607,9 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
         builder: (_) => AlertDialog(
           title: const Text('عدم تطابق مبلغ التسوية'),
           content: Text(
-            'لا يمكن الحفظ لوجود فرق:
-'
-            '• مبلغ العهدة: ${custody.toStringAsFixed(2)}
-'
-            '• إجمالي الفواتير: ${_sumTotal.toStringAsFixed(2)}
-'
+            'لا يمكن الحفظ لوجود فرق:\n'
+            '• مبلغ العهدة: ${custody.toStringAsFixed(2)}\n'
+            '• إجمالي الفواتير: ${_sumTotal.toStringAsFixed(2)}\n'
             '• الفرق: ${(_sumTotal - custody).toStringAsFixed(2)}',
           ),
           actions: [
@@ -640,8 +633,7 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
           title: const Text('رقم العهدة في أوراكل مكرر!',
               style: TextStyle(color: Colors.red)),
           content: Text(
-              'محفوظ سابقاً بواسطة المحاسب: ${oracleDup.previousAccountant}
-بتاريخ: $dtStr'),
+              'محفوظ سابقاً بواسطة المحاسب: ${oracleDup.previousAccountant}\nبتاريخ: $dtStr'),
           actions: [
             FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.red),
@@ -895,8 +887,7 @@ class _NewSettlementTabState extends State<NewSettlementTab> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'آخر تسوية محفوظة (${_lastSaved!.settlementNo}):
-'
+                'آخر تسوية محفوظة (${_lastSaved!.settlementNo}):\n'
                 'قبل الضريبة: ${_lastSaved!.totalInvoicesSubtotal.toStringAsFixed(2)} | '
                 'الضريبة: ${_lastSaved!.totalInvoicesVat.toStringAsFixed(2)} | '
                 'الإجمالي: ${_lastSaved!.totalInvoicesAmount.toStringAsFixed(2)} ر.س',
@@ -943,10 +934,8 @@ class SettlementsTab extends StatelessWidget {
               child: ListTile(
                 title: Text('${s.settlementNo} | أوراكل: ${s.oracleCustodyNo}'),
                 subtitle: Text(
-                    '${s.projectName} - ${s.custodianName} (${s.custodianFileNo})
-'
-                    'المحاسب: ${s.accountantName} (${s.accountantEmail})
-'
+                    '${s.projectName} - ${s.custodianName} (${s.custodianFileNo})\n'
+                    'المحاسب: ${s.accountantName} (${s.accountantEmail})\n'
                     'ضريبة: ${s.totalInvoicesVat.toStringAsFixed(2)} | الإجمالي: ${s.totalInvoicesAmount.toStringAsFixed(2)}'),
               ),
             );
@@ -977,8 +966,7 @@ class AlertsTab extends StatelessWidget {
             leading: const Icon(Icons.gpp_bad, color: Colors.red),
             title: Text('تكرار: ${a.invoiceNo} (${a.amount.toStringAsFixed(2)})'),
             subtitle: Text(
-                'سابقاً في ${a.previousSettlementNo} بواسطة ${a.previousAccountant} (${a.previousCustodian})
-'
+                'سابقاً في ${a.previousSettlementNo} بواسطة ${a.previousAccountant} (${a.previousCustodian})\n'
                 'المكتشف: ${a.attemptedByAccountant} (${a.attemptedByEmail})'),
           ),
         );
@@ -1021,7 +1009,6 @@ class _MasterDataTabState extends State<MasterDataTab> {
   @override
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.all(14), children: [
-      // ==================== USER MANAGEMENT (ADMIN ONLY) ====================
       if (widget.currentUser.isAdmin) ...[
         Card(
           color: const Color(0xFFF8FAFC),
@@ -1034,9 +1021,11 @@ class _MasterDataTabState extends State<MasterDataTab> {
                   children: [
                     Icon(Icons.manage_accounts, color: Color(0xFF1B365D)),
                     SizedBox(width: 8),
-                    Text(
-                      'إدارة حسابات المستخدمين (إيميل ثابت + كلمة سر)',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: Text(
+                        'إدارة حسابات المستخدمين (إيميل ثابت + كلمة سر)',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ],
                 ),
@@ -1145,8 +1134,6 @@ class _MasterDataTabState extends State<MasterDataTab> {
         ),
         const SizedBox(height: 12),
       ],
-
-      // ==================== PROJECTS ====================
       Card(
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -1180,8 +1167,6 @@ class _MasterDataTabState extends State<MasterDataTab> {
         ),
       ),
       const SizedBox(height: 10),
-
-      // ==================== CUSTODIANS ====================
       Card(
         child: Padding(
           padding: const EdgeInsets.all(12),
