@@ -9,40 +9,69 @@ class ExcelExportService {
   static Future<void> exportFullReport({
     required List<SettlementModel> settlements,
     required List<DuplicateAlertModel> alerts,
+    required bool isEn,
   }) async {
     final excel = Excel.createExcel();
     final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
 
-    // Sheet 1: تفاصيل الفواتير
-    final sheet1 = excel['تفاصيل الفواتير'];
+    // Sheet 1: Invoice Details
+    final sheet1Name = isEn ? 'Invoice Details' : 'تفاصيل الفواتير';
+    final sheet1 = excel[sheet1Name];
     excel.delete('Sheet1');
-    sheet1.appendRow([
-      TextCellValue('م'),
-      TextCellValue('رقم التسوية'),
-      TextCellValue('رقم العهدة بأوراكل'),
-      TextCellValue('تاريخ الحفظ'),
-      TextCellValue('المحاسب المدخل'),
-      TextCellValue('بريد المحاسب'),
-      TextCellValue('رقم المشروع'),
-      TextCellValue('اسم المشروع'),
-      TextCellValue('رقم الملف الوظيفي'),
-      TextCellValue('اسم صاحب العهدة'),
-      TextCellValue('تسلسل الفاتورة'),
-      TextCellValue('حالة QR'),
-      TextCellValue('كود المصروف (النظام)'),
-      TextCellValue('اسم المصروف'),
-      TextCellValue('رقم الفاتورة'),
-      TextCellValue('اسم المورد'),
-      TextCellValue('الرقم الضريبي'),
-      TextCellValue('تاريخ الفاتورة'),
-      TextCellValue('المبلغ قبل الضريبة'),
-      TextCellValue('قيمة الضريبة'),
-      TextCellValue('إجمالي الفاتورة'),
-    ]);
+    sheet1.appendRow(isEn
+        ? [
+            TextCellValue('#'),
+            TextCellValue('Settlement No.'),
+            TextCellValue('ERP- P. Cash Settl. No'),
+            TextCellValue('Saved Date'),
+            TextCellValue('Accountant'),
+            TextCellValue('Accountant Email'),
+            TextCellValue('Project Code'),
+            TextCellValue('Project Name'),
+            TextCellValue('Employee File No.'),
+            TextCellValue('Petty Cash Holder'),
+            TextCellValue('Invoice Seq.'),
+            TextCellValue('QR Status'),
+            TextCellValue('Expense System Code'),
+            TextCellValue('Expense Name'),
+            TextCellValue('Invoice No.'),
+            TextCellValue('Supplier Name'),
+            TextCellValue('VAT Number'),
+            TextCellValue('Invoice Date'),
+            TextCellValue('Subtotal (Excl. VAT)'),
+            TextCellValue('VAT Amount'),
+            TextCellValue('Total Amount'),
+          ]
+        : [
+            TextCellValue('م'),
+            TextCellValue('رقم التسوية'),
+            TextCellValue('رقم العهدة ب ERP'),
+            TextCellValue('تاريخ الحفظ'),
+            TextCellValue('المحاسب المدخل'),
+            TextCellValue('بريد المحاسب'),
+            TextCellValue('رقم المشروع'),
+            TextCellValue('اسم المشروع'),
+            TextCellValue('رقم الملف الوظيفي'),
+            TextCellValue('اسم صاحب العهدة'),
+            TextCellValue('تسلسل الفاتورة'),
+            TextCellValue('حالة QR'),
+            TextCellValue('كود المصروف (النظام)'),
+            TextCellValue('اسم المصروف'),
+            TextCellValue('رقم الفاتورة'),
+            TextCellValue('اسم المورد'),
+            TextCellValue('الرقم الضريبي'),
+            TextCellValue('تاريخ الفاتورة'),
+            TextCellValue('المبلغ قبل الضريبة'),
+            TextCellValue('قيمة الضريبة'),
+            TextCellValue('إجمالي الفاتورة'),
+          ]);
 
     int invRowNo = 1;
     for (final s in settlements) {
       for (final inv in s.invoices) {
+        final qrStatus = inv.hasQr
+            ? (isEn ? 'QR Verified' : 'QR موثق')
+            : (isEn ? 'No QR (Manual)' : 'بدون QR (يدوي)');
         sheet1.appendRow([
           IntCellValue(invRowNo++),
           TextCellValue(s.settlementNo),
@@ -55,7 +84,7 @@ class ExcelExportService {
           TextCellValue(s.custodianFileNo),
           TextCellValue(s.custodianName),
           IntCellValue(inv.sequence),
-          TextCellValue(inv.hasQr ? 'QR موثق' : 'بدون QR (يدوي)'),
+          TextCellValue(qrStatus),
           TextCellValue(inv.expenseCode),
           TextCellValue(inv.expenseName),
           TextCellValue(inv.invoiceNo),
@@ -69,25 +98,44 @@ class ExcelExportService {
       }
     }
 
-    // Sheet 2: ملخص التسويات
-    final sheet2 = excel['ملخص التسويات'];
-    sheet2.appendRow([
-      TextCellValue('م'),
-      TextCellValue('رقم التسوية'),
-      TextCellValue('رقم العهدة بأوراكل'),
-      TextCellValue('تاريخ الحفظ'),
-      TextCellValue('المحاسب'),
-      TextCellValue('بريد المحاسب'),
-      TextCellValue('رقم المشروع'),
-      TextCellValue('اسم المشروع'),
-      TextCellValue('رقم الملف الوظيفي'),
-      TextCellValue('اسم صاحب العهدة'),
-      TextCellValue('عدد الفواتير'),
-      TextCellValue('مبلغ العهدة'),
-      TextCellValue('إجمالي قبل الضريبة'),
-      TextCellValue('إجمالي الضريبة'),
-      TextCellValue('إجمالي الفواتير'),
-    ]);
+    // Sheet 2: Settlements Summary
+    final sheet2Name = isEn ? 'Settlements Summary' : 'ملخص التسويات';
+    final sheet2 = excel[sheet2Name];
+    sheet2.appendRow(isEn
+        ? [
+            TextCellValue('#'),
+            TextCellValue('Settlement No.'),
+            TextCellValue('ERP- P. Cash Settl. No'),
+            TextCellValue('Saved Date'),
+            TextCellValue('Accountant'),
+            TextCellValue('Accountant Email'),
+            TextCellValue('Project Code'),
+            TextCellValue('Project Name'),
+            TextCellValue('Employee File No.'),
+            TextCellValue('Petty Cash Holder'),
+            TextCellValue('Invoices Count'),
+            TextCellValue('Petty cash Amount'),
+            TextCellValue('Total Subtotal'),
+            TextCellValue('Total VAT'),
+            TextCellValue('Total Invoices'),
+          ]
+        : [
+            TextCellValue('م'),
+            TextCellValue('رقم التسوية'),
+            TextCellValue('رقم العهدة ب ERP'),
+            TextCellValue('تاريخ الحفظ'),
+            TextCellValue('المحاسب'),
+            TextCellValue('بريد المحاسب'),
+            TextCellValue('رقم المشروع'),
+            TextCellValue('اسم المشروع'),
+            TextCellValue('رقم الملف الوظيفي'),
+            TextCellValue('اسم صاحب العهدة'),
+            TextCellValue('عدد الفواتير'),
+            TextCellValue('مبلغ العهدة'),
+            TextCellValue('إجمالي قبل الضريبة'),
+            TextCellValue('إجمالي الضريبة'),
+            TextCellValue('إجمالي الفواتير'),
+          ]);
 
     int setRowNo = 1;
     for (final s in settlements) {
@@ -110,9 +158,10 @@ class ExcelExportService {
       ]);
     }
 
-    // Sheet 3: إشعارات التكرار
-    final sheet3 = excel['إشعارات التكرار'];
-    _populateAlertsSheet(sheet3, alerts, dateFmt);
+    // Sheet 3: Duplicates
+    final sheet3Name = isEn ? 'Duplicates' : 'التكرارات';
+    final sheet3 = excel[sheet3Name];
+    _populateAlertsSheet(sheet3, alerts, dateFmt, isEn);
 
     final dir = await getTemporaryDirectory();
     final fileName =
@@ -121,29 +170,40 @@ class ExcelExportService {
     final bytes = excel.encode();
     if (bytes != null) {
       await file.writeAsBytes(bytes, flush: true);
-      await Share.shareXFiles([XFile(file.path)],
-          text: 'تقرير Petty Cash Guard الشامل للفواتير والتسويات والتكرارات');
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: isEn
+            ? 'Petty Cash Guard Full Report (Invoices, Settlements & Duplicates)'
+            : 'تقرير Petty Cash Guard الشامل للفواتير والتسويات والتكرارات',
+      );
     }
   }
 
   static Future<void> exportAlertsReport({
     required List<DuplicateAlertModel> alerts,
+    required bool isEn,
   }) async {
     final excel = Excel.createExcel();
     final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
-    final sheet = excel['تقرير التكرارات والتنبيهات'];
+    final sheetName =
+        isEn ? 'Duplicates Report' : 'تقرير التكرارات والتنبيهات';
+    final sheet = excel[sheetName];
     excel.delete('Sheet1');
-    _populateAlertsSheet(sheet, alerts, dateFmt);
+    _populateAlertsSheet(sheet, alerts, dateFmt, isEn);
 
     final dir = await getTemporaryDirectory();
     final fileName =
-        'PettyCashGuard_Alerts_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.xlsx';
+        'PettyCashGuard_Duplicates_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.xlsx';
     final file = File('${dir.path}/$fileName');
     final bytes = excel.encode();
     if (bytes != null) {
       await file.writeAsBytes(bytes, flush: true);
-      await Share.shareXFiles([XFile(file.path)],
-          text: 'تقرير التكرارات والتنبيهات - Petty Cash Guard');
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: isEn
+            ? 'Petty Cash Guard - Duplicates Report'
+            : 'تقرير التكرارات والتنبيهات - Petty Cash Guard',
+      );
     }
   }
 
@@ -151,22 +211,39 @@ class ExcelExportService {
     Sheet sheet,
     List<DuplicateAlertModel> alerts,
     DateFormat dateFmt,
+    bool isEn,
   ) {
-    sheet.appendRow([
-      TextCellValue('م'),
-      TextCellValue('تاريخ ووقت التنبيه'),
-      TextCellValue('رقم الفاتورة'),
-      TextCellValue('اسم المورد'),
-      TextCellValue('المبلغ'),
-      TextCellValue('رقم التسوية السابقة'),
-      TextCellValue('رقم أوراكل السابق'),
-      TextCellValue('المحاسب السابق'),
-      TextCellValue('صاحب العهدة السابق'),
-      TextCellValue('المحاسب المكتشف للتكرار'),
-      TextCellValue('بريد المحاسب المكتشف'),
-      TextCellValue('صاحب العهدة المقدم للمكرر'),
-      TextCellValue('بصمة الفاتورة'),
-    ]);
+    sheet.appendRow(isEn
+        ? [
+            TextCellValue('#'),
+            TextCellValue('Alert Timestamp'),
+            TextCellValue('Invoice No.'),
+            TextCellValue('Supplier Name'),
+            TextCellValue('Amount'),
+            TextCellValue('Previous Settlement No.'),
+            TextCellValue('Previous ERP- P. Cash Settl. No'),
+            TextCellValue('Previous Accountant'),
+            TextCellValue('Previous Petty Cash Holder'),
+            TextCellValue('Detected By Accountant'),
+            TextCellValue('Detected By Email'),
+            TextCellValue('Submitted Petty Cash Holder'),
+            TextCellValue('Invoice Fingerprint'),
+          ]
+        : [
+            TextCellValue('م'),
+            TextCellValue('تاريخ ووقت التنبيه'),
+            TextCellValue('رقم الفاتورة'),
+            TextCellValue('اسم المورد'),
+            TextCellValue('المبلغ'),
+            TextCellValue('رقم التسوية السابقة'),
+            TextCellValue('رقم العهدة ب ERP السابق'),
+            TextCellValue('المحاسب السابق'),
+            TextCellValue('صاحب العهدة السابق'),
+            TextCellValue('المحاسب المكتشف للتكرار'),
+            TextCellValue('بريد المحاسب المكتشف'),
+            TextCellValue('صاحب العهدة المقدم للمكرر'),
+            TextCellValue('بصمة الفاتورة'),
+          ]);
 
     int seq = 1;
     for (final a in alerts) {

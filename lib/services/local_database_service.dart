@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 
 class LocalDatabaseService extends ChangeNotifier {
+  static const _kLang = 'pcg_lang_v2';
   static const _kUsers = 'pcg_users_v2';
   static const _kProjects = 'pcg_projects_v2';
   static const _kCustodians = 'pcg_custodians_v2';
@@ -12,6 +13,9 @@ class LocalDatabaseService extends ChangeNotifier {
   static const _kDrafts = 'pcg_drafts_v2';
   static const _kSettlements = 'pcg_settlements_v2';
   static const _kAlerts = 'pcg_alerts_v2';
+
+  String languageCode = 'ar';
+  bool get isEn => languageCode == 'en';
 
   List<AppUserModel> users = [];
   List<ProjectModel> projects = [];
@@ -28,6 +32,11 @@ class LocalDatabaseService extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
 
+    final savedLang = prefs.getString(_kLang);
+    if (savedLang == 'en' || savedLang == 'ar') {
+      languageCode = savedLang!;
+    }
+
     final uRaw = prefs.getString(_kUsers);
     if (uRaw != null) {
       users = (jsonDecode(uRaw) as List)
@@ -38,7 +47,7 @@ class LocalDatabaseService extends ChangeNotifier {
       users = [
         AppUserModel(
           id: 'admin-1',
-          fullName: 'مدير النظام الرئيسي',
+          fullName: 'System Admin',
           email: 'admin@pettycash.com',
           passwordHash: hashPassword('123456'),
           role: 'admin',
@@ -115,10 +124,21 @@ class LocalDatabaseService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setLanguage(String code) async {
+    if (code != 'ar' && code != 'en') return;
+    if (languageCode == code) return;
+    languageCode = code;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kLang, code);
+    notifyListeners();
+  }
+
   Future<void> _persist(String key, List<Map<String, dynamic>> data) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(key, jsonEncode(data));
   }
+
+  String _msg(String ar, String en) => isEn ? en : ar;
 
   // ==================== USER MANAGEMENT ====================
   AppUserModel? authenticate(String email, String password) {
@@ -149,17 +169,22 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPass = password.trim();
 
-    if (cleanName.isEmpty) return 'يرجى إدخال الاسم الكامل للمستخدم';
+    if (cleanName.isEmpty) {
+      return _msg('يرجى إدخال الاسم الكامل للمستخدم', 'Please enter user full name');
+    }
     if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
-      return 'يرجى إدخال بريد إلكتروني صحيح';
+      return _msg('يرجى إدخال بريد إلكتروني صحيح', 'Please enter a valid email address');
     }
     if (cleanPass.length < 4) {
-      return 'كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل';
+      return _msg('كلمة المرور يجب أن تكون 4 أحرف/أرقام على الأقل', 'Password must be at least 4 characters');
     }
 
     final exists = users.where((u) => u.email.toLowerCase() == cleanEmail);
     if (exists.isNotEmpty) {
-      return 'البريد الإلكتروني ($cleanEmail) مسجل مسبقاً للمستخدم: ${exists.first.fullName}';
+      return _msg(
+        'البريد الإلكتروني ($cleanEmail) مسجل مسبقاً للمستخدم: ${exists.first.fullName}',
+        'Email ($cleanEmail) is already registered to: ${exists.first.fullName}',
+      );
     }
 
     users.add(AppUserModel(
@@ -187,18 +212,23 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPass = (newPassword ?? '').trim();
 
-    if (cleanName.isEmpty) return 'يرجى إدخال الاسم الكامل للمستخدم';
+    if (cleanName.isEmpty) {
+      return _msg('يرجى إدخال الاسم الكامل للمستخدم', 'Please enter user full name');
+    }
     if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
-      return 'يرجى إدخال بريد إلكتروني صحيح';
+      return _msg('يرجى إدخال بريد إلكتروني صحيح', 'Please enter a valid email address');
     }
     if (cleanPass.isNotEmpty && cleanPass.length < 4) {
-      return 'كلمة المرور الجديدة يجب أن تكون 4 أحرف/أرقام على الأقل';
+      return _msg('كلمة المرور الجديدة يجب أن تكون 4 أحرف/أرقام على الأقل', 'New password must be at least 4 characters');
     }
 
     final exists = users.where(
         (u) => u.id != userId && u.email.toLowerCase() == cleanEmail);
     if (exists.isNotEmpty) {
-      return 'البريد الإلكتروني ($cleanEmail) مستخدم لحساب آخر: ${exists.first.fullName}';
+      return _msg(
+        'البريد الإلكتروني ($cleanEmail) مستخدم لحساب آخر: ${exists.first.fullName}',
+        'Email ($cleanEmail) is already used by: ${exists.first.fullName}',
+      );
     }
 
     for (int i = 0; i < users.length; i++) {
@@ -247,11 +277,14 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanCode = code.trim().toUpperCase();
     final cleanName = name.trim();
     if (cleanCode.isEmpty || cleanName.isEmpty) {
-      return 'يرجى إدخال رقم واسم المشروع';
+      return _msg('يرجى إدخال رقم واسم المشروع', 'Please enter project code and name');
     }
     final exists = projects.where((p) => p.code.toUpperCase() == cleanCode);
     if (exists.isNotEmpty) {
-      return 'رقم المشروع ($cleanCode) مسجل مسبقاً باسم: ${exists.first.name}';
+      return _msg(
+        'رقم المشروع ($cleanCode) مسجل مسبقاً باسم: ${exists.first.name}',
+        'Project code ($cleanCode) already exists: ${exists.first.name}',
+      );
     }
     projects.add(ProjectModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -267,12 +300,15 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanCode = code.trim().toUpperCase();
     final cleanName = name.trim();
     if (cleanCode.isEmpty || cleanName.isEmpty) {
-      return 'يرجى إدخال رقم واسم المشروع';
+      return _msg('يرجى إدخال رقم واسم المشروع', 'Please enter project code and name');
     }
     final exists = projects
         .where((p) => p.id != id && p.code.toUpperCase() == cleanCode);
     if (exists.isNotEmpty) {
-      return 'رقم المشروع ($cleanCode) مستخدم لمشروع آخر: ${exists.first.name}';
+      return _msg(
+        'رقم المشروع ($cleanCode) مستخدم لمشروع آخر: ${exists.first.name}',
+        'Project code ($cleanCode) is used by another project: ${exists.first.name}',
+      );
     }
     for (int i = 0; i < projects.length; i++) {
       if (projects[i].id == id) {
@@ -290,11 +326,14 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanFile = fileNo.trim();
     final cleanName = name.trim();
     if (cleanFile.isEmpty || cleanName.isEmpty) {
-      return 'يرجى إدخال رقم الملف الوظيفي واسم صاحب العهدة';
+      return _msg('يرجى إدخال رقم الملف الوظيفي واسم صاحب العهدة', 'Please enter employee file no. and Petty Cash Holder name');
     }
     final exists = custodians.where((c) => c.fileNo == cleanFile);
     if (exists.isNotEmpty) {
-      return 'رقم الملف الوظيفي ($cleanFile) مسجل مسبقاً للموظف: ${exists.first.name}';
+      return _msg(
+        'رقم الملف الوظيفي ($cleanFile) مسجل مسبقاً للموظف: ${exists.first.name}',
+        'Employee file no. ($cleanFile) already exists for: ${exists.first.name}',
+      );
     }
     custodians.add(CustodianModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -311,12 +350,15 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanFile = fileNo.trim();
     final cleanName = name.trim();
     if (cleanFile.isEmpty || cleanName.isEmpty) {
-      return 'يرجى إدخال رقم الملف الوظيفي واسم صاحب العهدة';
+      return _msg('يرجى إدخال رقم الملف الوظيفي واسم صاحب العهدة', 'Please enter employee file no. and Petty Cash Holder name');
     }
     final exists =
         custodians.where((c) => c.id != id && c.fileNo == cleanFile);
     if (exists.isNotEmpty) {
-      return 'رقم الملف الوظيفي ($cleanFile) مستخدم لموظف آخر: ${exists.first.name}';
+      return _msg(
+        'رقم الملف الوظيفي ($cleanFile) مستخدم لموظف آخر: ${exists.first.name}',
+        'Employee file no. ($cleanFile) is used by: ${exists.first.name}',
+      );
     }
     for (int i = 0; i < custodians.length; i++) {
       if (custodians[i].id == id) {
@@ -335,12 +377,15 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanCode = code.trim().toUpperCase();
     final cleanName = name.trim();
     if (cleanCode.isEmpty || cleanName.isEmpty) {
-      return 'يرجى إدخال كود النظام واسم المصروف';
+      return _msg('يرجى إدخال كود النظام واسم المصروف', 'Please enter system code and expense name');
     }
     final exists = expenseCategories
         .where((e) => e.code.toUpperCase() == cleanCode);
     if (exists.isNotEmpty) {
-      return 'كود المصروف ($cleanCode) مسجل مسبقاً باسم: ${exists.first.name}';
+      return _msg(
+        'كود المصروف ($cleanCode) مسجل مسبقاً باسم: ${exists.first.name}',
+        'Expense code ($cleanCode) already exists: ${exists.first.name}',
+      );
     }
     expenseCategories.add(ExpenseCategoryModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -358,12 +403,15 @@ class LocalDatabaseService extends ChangeNotifier {
     final cleanCode = code.trim().toUpperCase();
     final cleanName = name.trim();
     if (cleanCode.isEmpty || cleanName.isEmpty) {
-      return 'يرجى إدخال كود النظام واسم المصروف';
+      return _msg('يرجى إدخال كود النظام واسم المصروف', 'Please enter system code and expense name');
     }
     final exists = expenseCategories
         .where((e) => e.id != id && e.code.toUpperCase() == cleanCode);
     if (exists.isNotEmpty) {
-      return 'كود المصروف ($cleanCode) مستخدم لتصنيف آخر: ${exists.first.name}';
+      return _msg(
+        'كود المصروف ($cleanCode) مستخدم لتصنيف آخر: ${exists.first.name}',
+        'Expense code ($cleanCode) is used by another category: ${exists.first.name}',
+      );
     }
     for (int i = 0; i < expenseCategories.length; i++) {
       if (expenseCategories[i].id == id) {

@@ -1,7 +1,7 @@
 name: petty_cash_guard
-description: Petty Cash Guard - نظام رقابة فواتير العهد النقدية ومنع التكرار
+description: Petty Cash Guard - Petty Cash & Duplicate Invoice Control System
 publish_to: 'none'
-version: 3.0.0+4
+version: 3.3.0+7
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

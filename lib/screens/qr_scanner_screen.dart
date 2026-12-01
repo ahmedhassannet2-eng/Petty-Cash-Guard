@@ -1,9 +1,11 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import '../utils/app_l10n.dart';
 import '../utils/qr_image_decoder.dart';
 
 class QrScannerScreen extends StatefulWidget {
-  const QrScannerScreen({super.key});
+  final bool isEn;
+  const QrScannerScreen({super.key, required this.isEn});
 
   @override
   State<QrScannerScreen> createState() => _QrScannerScreenState();
@@ -17,6 +19,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
   bool _isProcessingFrame = false;
   bool _found = false;
   DateTime _lastScanTime = DateTime.fromMillisecondsSinceEpoch(0);
+
+  AppL10n get _l => AppL10n(widget.isEn);
 
   @override
   void initState() {
@@ -35,7 +39,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       if (cameras.isEmpty) {
         setState(() {
           _isInitializing = false;
-          _errorMessage = 'لم يتم العثور على كاميرا في هذا الجهاز.';
+          _errorMessage = _l.noCameraFound;
         });
         return;
       }
@@ -88,11 +92,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       });
     } on CameraException catch (e) {
       if (!mounted) return;
-      String friendly = 'تعذّر تشغيل الكاميرا (${e.code}).';
+      String friendly = _l.cameraInitError(e.code);
       if (e.code == 'CameraAccessDenied' ||
           e.code == 'CameraAccessDeniedWithoutPrompt') {
-        friendly =
-            'تم رفض إذن الكاميرا. يرجى السماح للتطبيق بالوصول للكاميرا من إعدادات الهاتف.';
+        friendly = _l.cameraPermissionDenied;
       }
       setState(() {
         _isInitializing = false;
@@ -102,7 +105,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       if (!mounted) return;
       setState(() {
         _isInitializing = false;
-        _errorMessage = 'حدث خطأ أثناء فتح الكاميرا: $e';
+        _errorMessage = _l.cameraGenericError(e.toString());
       });
     }
   }
@@ -156,24 +159,24 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1B365D),
         foregroundColor: Colors.white,
-        title: const Text('مسح QR الفاتورة'),
+        title: Text(_l.scannerTitle),
         actions: [
           IconButton(
             onPressed: _toggleFlash,
             icon: Icon(_flashOn ? Icons.flash_on : Icons.flash_off),
-            tooltip: 'الفلاش',
+            tooltip: _l.flashTooltip,
           ),
         ],
       ),
       body: _isInitializing
-          ? const Center(
+          ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: Colors.white),
-                  SizedBox(height: 12),
-                  Text('جاري تشغيل الكاميرا...',
-                      style: TextStyle(color: Colors.white)),
+                  const CircularProgressIndicator(color: Colors.white),
+                  const SizedBox(height: 12),
+                  Text(_l.startingCamera,
+                      style: const TextStyle(color: Colors.white)),
                 ],
               ),
             )
@@ -197,14 +200,14 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                         FilledButton.icon(
                           onPressed: _initCamera,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('إعادة المحاولة'),
+                          label: Text(_l.retryBtn),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton(
                           onPressed: () =>
                               Navigator.pop(context, {'hasQr': false}),
-                          child: const Text('إدخال الفاتورة يدوياً بدون QR',
-                              style: TextStyle(color: Colors.white)),
+                          child: Text(_l.enterManuallyNoQr,
+                              style: const TextStyle(color: Colors.white)),
                         ),
                       ],
                     ),
@@ -225,14 +228,14 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                         ),
                       ),
                     ),
-                    const Positioned(
+                    Positioned(
                       top: 24,
                       left: 16,
                       right: 16,
                       child: Text(
-                        'وجّه الكاميرا نحو مربع الـ QR في الفاتورة',
+                        _l.aimCameraHint,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Colors.white,
                           backgroundColor: Colors.black54,
                           fontSize: 15,
@@ -251,8 +254,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                         ),
                         onPressed: _captureWithoutQr,
                         icon: const Icon(Icons.warning_amber_rounded),
-                        label: const Text(
-                            'التقاط فاتورة بدون QR (علامة حمراء)'),
+                        label: Text(_l.captureWithoutQrBtn),
                       ),
                     ),
                   ],
