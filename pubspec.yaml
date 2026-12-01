@@ -1,7 +1,7 @@
 name: petty_cash_guard
 description: Petty Cash Guard - نظام رقابة فواتير العهد النقدية ومنع التكرار
 publish_to: 'none'
-version: 2.0.0+2
+version: 3.0.0+4
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -14,7 +14,7 @@ dependencies:
   shared_preferences: ^2.3.3
   camera: ^0.11.0+2
   image_picker: ^1.1.2
-  zxing2: ^0.2.3
+  zxing2: ^0.2.4
   image: ^4.3.0
   excel: ^4.0.6
   path_provider: ^2.1.5

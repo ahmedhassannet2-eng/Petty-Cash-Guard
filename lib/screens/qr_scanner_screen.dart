@@ -89,8 +89,10 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     } on CameraException catch (e) {
       if (!mounted) return;
       String friendly = 'تعذّر تشغيل الكاميرا (${e.code}).';
-      if (e.code == 'CameraAccessDenied' || e.code == 'CameraAccessDeniedWithoutPrompt') {
-        friendly = 'تم رفض إذن الكاميرا. يرجى السماح للتطبيق بالوصول للكاميرا من إعدادات الهاتف.';
+      if (e.code == 'CameraAccessDenied' ||
+          e.code == 'CameraAccessDeniedWithoutPrompt') {
+        friendly =
+            'تم رفض إذن الكاميرا. يرجى السماح للتطبيق بالوصول للكاميرا من إعدادات الهاتف.';
       }
       setState(() {
         _isInitializing = false;
@@ -170,7 +172,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                 children: [
                   CircularProgressIndicator(color: Colors.white),
                   SizedBox(height: 12),
-                  Text('جاري تشغيل الكاميرا...', style: TextStyle(color: Colors.white)),
+                  Text('جاري تشغيل الكاميرا...',
+                      style: TextStyle(color: Colors.white)),
                 ],
               ),
             )
@@ -181,12 +184,14 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.videocam_off, color: Colors.redAccent, size: 56),
+                        const Icon(Icons.videocam_off,
+                            color: Colors.redAccent, size: 56),
                         const SizedBox(height: 12),
                         Text(
                           _errorMessage!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white, fontSize: 15),
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 15),
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
@@ -196,7 +201,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton(
-                          onPressed: () => Navigator.pop(context, {'hasQr': false}),
+                          onPressed: () =>
+                              Navigator.pop(context, {'hasQr': false}),
                           child: const Text('إدخال الفاتورة يدوياً بدون QR',
                               style: TextStyle(color: Colors.white)),
                         ),
@@ -208,13 +214,13 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                   fit: StackFit.expand,
                   children: [
                     CameraPreview(_controller!),
-                    // Viewfinder guide box
                     Center(
                       child: Container(
                         width: 240,
                         height: 240,
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.greenAccent, width: 3),
+                          border:
+                              Border.all(color: Colors.greenAccent, width: 3),
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
@@ -245,7 +251,8 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
                         ),
                         onPressed: _captureWithoutQr,
                         icon: const Icon(Icons.warning_amber_rounded),
-                        label: const Text('التقاط فاتورة بدون QR (علامة حمراء)'),
+                        label: const Text(
+                            'التقاط فاتورة بدون QR (علامة حمراء)'),
                       ),
                     ),
                   ],

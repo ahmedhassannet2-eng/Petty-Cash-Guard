@@ -8,12 +8,16 @@ class LocalDatabaseService extends ChangeNotifier {
   static const _kUsers = 'pcg_users_v2';
   static const _kProjects = 'pcg_projects_v2';
   static const _kCustodians = 'pcg_custodians_v2';
+  static const _kExpenses = 'pcg_expenses_v2';
+  static const _kDrafts = 'pcg_drafts_v2';
   static const _kSettlements = 'pcg_settlements_v2';
   static const _kAlerts = 'pcg_alerts_v2';
 
   List<AppUserModel> users = [];
   List<ProjectModel> projects = [];
   List<CustodianModel> custodians = [];
+  List<ExpenseCategoryModel> expenseCategories = [];
+  List<DraftSettlementModel> drafts = [];
   List<SettlementModel> settlements = [];
   List<DuplicateAlertModel> alerts = [];
 
@@ -71,6 +75,29 @@ class LocalDatabaseService extends ChangeNotifier {
       await _persist(_kCustodians, custodians.map((e) => e.toMap()).toList());
     }
 
+    final eRaw = prefs.getString(_kExpenses);
+    if (eRaw != null) {
+      expenseCategories = (jsonDecode(eRaw) as List)
+          .map((e) => ExpenseCategoryModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    } else {
+      expenseCategories = [
+        ExpenseCategoryModel(id: '1', code: '5101', name: 'وقود ومواصلات'),
+        ExpenseCategoryModel(id: '2', code: '5102', name: 'صيانة ومواد موقع'),
+        ExpenseCategoryModel(id: '3', code: '5103', name: 'قرطاسية ومطبوعات'),
+        ExpenseCategoryModel(id: '4', code: '5104', name: 'ضيافة ومصروفات نثرية'),
+      ];
+      await _persist(
+          _kExpenses, expenseCategories.map((e) => e.toMap()).toList());
+    }
+
+    final dRaw = prefs.getString(_kDrafts);
+    if (dRaw != null) {
+      drafts = (jsonDecode(dRaw) as List)
+          .map((e) => DraftSettlementModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+
     final sRaw = prefs.getString(_kSettlements);
     if (sRaw != null) {
       settlements = (jsonDecode(sRaw) as List)
@@ -93,7 +120,7 @@ class LocalDatabaseService extends ChangeNotifier {
     await prefs.setString(key, jsonEncode(data));
   }
 
-  // ==================== USER AUTH & MANAGEMENT ====================
+  // ==================== USER MANAGEMENT ====================
   AppUserModel? authenticate(String email, String password) {
     final cleanEmail = email.trim().toLowerCase();
     final hash = hashPassword(password);
@@ -101,6 +128,13 @@ class LocalDatabaseService extends ChangeNotifier {
       if (u.email.toLowerCase() == cleanEmail && u.passwordHash == hash) {
         return u;
       }
+    }
+    return null;
+  }
+
+  AppUserModel? getUserById(String id) {
+    for (final u in users) {
+      if (u.id == id) return u;
     }
     return null;
   }
@@ -142,6 +176,52 @@ class LocalDatabaseService extends ChangeNotifier {
     return null;
   }
 
+  Future<String?> updateUser({
+    required String userId,
+    required String fullName,
+    required String email,
+    required String role,
+    String? newPassword,
+  }) async {
+    final cleanName = fullName.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanPass = (newPassword ?? '').trim();
+
+    if (cleanName.isEmpty) return 'يرجى إدخال الاسم الكامل للمستخدم';
+    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      return 'يرجى إدخال بريد إلكتروني صحيح';
+    }
+    if (cleanPass.isNotEmpty && cleanPass.length < 4) {
+      return 'كلمة المرور الجديدة يجب أن تكون 4 أحرف/أرقام على الأقل';
+    }
+
+    final exists = users.where(
+        (u) => u.id != userId && u.email.toLowerCase() == cleanEmail);
+    if (exists.isNotEmpty) {
+      return 'البريد الإلكتروني ($cleanEmail) مستخدم لحساب آخر: ${exists.first.fullName}';
+    }
+
+    for (int i = 0; i < users.length; i++) {
+      if (users[i].id == userId) {
+        final u = users[i];
+        users[i] = AppUserModel(
+          id: u.id,
+          fullName: cleanName,
+          email: cleanEmail,
+          passwordHash:
+              cleanPass.isNotEmpty ? hashPassword(cleanPass) : u.passwordHash,
+          role: u.id == 'admin-1' ? 'admin' : role,
+          isActive: u.id == 'admin-1' ? true : u.isActive,
+          createdAt: u.createdAt,
+        );
+        break;
+      }
+    }
+    await _persist(_kUsers, users.map((e) => e.toMap()).toList());
+    notifyListeners();
+    return null;
+  }
+
   Future<void> toggleUserActive(String userId) async {
     for (int i = 0; i < users.length; i++) {
       if (users[i].id == userId && users[i].id != 'admin-1') {
@@ -162,29 +242,13 @@ class LocalDatabaseService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> resetUserPassword(String userId, String newPassword) async {
-    for (int i = 0; i < users.length; i++) {
-      if (users[i].id == userId) {
-        final u = users[i];
-        users[i] = AppUserModel(
-          id: u.id,
-          fullName: u.fullName,
-          email: u.email,
-          passwordHash: hashPassword(newPassword),
-          role: u.role,
-          isActive: u.isActive,
-          createdAt: u.createdAt,
-        );
-        break;
-      }
-    }
-    await _persist(_kUsers, users.map((e) => e.toMap()).toList());
-    notifyListeners();
-  }
-
-  // ==================== PROJECTS & CUSTODIANS ====================
+  // ==================== PROJECTS ====================
   Future<String?> addProject(String code, String name) async {
     final cleanCode = code.trim().toUpperCase();
+    final cleanName = name.trim();
+    if (cleanCode.isEmpty || cleanName.isEmpty) {
+      return 'يرجى إدخال رقم واسم المشروع';
+    }
     final exists = projects.where((p) => p.code.toUpperCase() == cleanCode);
     if (exists.isNotEmpty) {
       return 'رقم المشروع ($cleanCode) مسجل مسبقاً باسم: ${exists.first.name}';
@@ -192,15 +256,42 @@ class LocalDatabaseService extends ChangeNotifier {
     projects.add(ProjectModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       code: cleanCode,
-      name: name.trim(),
+      name: cleanName,
     ));
     await _persist(_kProjects, projects.map((e) => e.toMap()).toList());
     notifyListeners();
     return null;
   }
 
+  Future<String?> updateProject(String id, String code, String name) async {
+    final cleanCode = code.trim().toUpperCase();
+    final cleanName = name.trim();
+    if (cleanCode.isEmpty || cleanName.isEmpty) {
+      return 'يرجى إدخال رقم واسم المشروع';
+    }
+    final exists = projects
+        .where((p) => p.id != id && p.code.toUpperCase() == cleanCode);
+    if (exists.isNotEmpty) {
+      return 'رقم المشروع ($cleanCode) مستخدم لمشروع آخر: ${exists.first.name}';
+    }
+    for (int i = 0; i < projects.length; i++) {
+      if (projects[i].id == id) {
+        projects[i] = ProjectModel(id: id, code: cleanCode, name: cleanName);
+        break;
+      }
+    }
+    await _persist(_kProjects, projects.map((e) => e.toMap()).toList());
+    notifyListeners();
+    return null;
+  }
+
+  // ==================== CUSTODIANS ====================
   Future<String?> addCustodian(String fileNo, String name) async {
     final cleanFile = fileNo.trim();
+    final cleanName = name.trim();
+    if (cleanFile.isEmpty || cleanName.isEmpty) {
+      return 'يرجى إدخال رقم الملف الوظيفي واسم صاحب العهدة';
+    }
     final exists = custodians.where((c) => c.fileNo == cleanFile);
     if (exists.isNotEmpty) {
       return 'رقم الملف الوظيفي ($cleanFile) مسجل مسبقاً للموظف: ${exists.first.name}';
@@ -208,14 +299,107 @@ class LocalDatabaseService extends ChangeNotifier {
     custodians.add(CustodianModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       fileNo: cleanFile,
-      name: name.trim(),
+      name: cleanName,
     ));
     await _persist(_kCustodians, custodians.map((e) => e.toMap()).toList());
     notifyListeners();
     return null;
   }
 
-  // ==================== DUPLICATE CHECKS ====================
+  Future<String?> updateCustodian(
+      String id, String fileNo, String name) async {
+    final cleanFile = fileNo.trim();
+    final cleanName = name.trim();
+    if (cleanFile.isEmpty || cleanName.isEmpty) {
+      return 'يرجى إدخال رقم الملف الوظيفي واسم صاحب العهدة';
+    }
+    final exists =
+        custodians.where((c) => c.id != id && c.fileNo == cleanFile);
+    if (exists.isNotEmpty) {
+      return 'رقم الملف الوظيفي ($cleanFile) مستخدم لموظف آخر: ${exists.first.name}';
+    }
+    for (int i = 0; i < custodians.length; i++) {
+      if (custodians[i].id == id) {
+        custodians[i] =
+            CustodianModel(id: id, fileNo: cleanFile, name: cleanName);
+        break;
+      }
+    }
+    await _persist(_kCustodians, custodians.map((e) => e.toMap()).toList());
+    notifyListeners();
+    return null;
+  }
+
+  // ==================== EXPENSE CATEGORIES (ADMIN ONLY) ====================
+  Future<String?> addExpenseCategory(String code, String name) async {
+    final cleanCode = code.trim().toUpperCase();
+    final cleanName = name.trim();
+    if (cleanCode.isEmpty || cleanName.isEmpty) {
+      return 'يرجى إدخال كود النظام واسم المصروف';
+    }
+    final exists = expenseCategories
+        .where((e) => e.code.toUpperCase() == cleanCode);
+    if (exists.isNotEmpty) {
+      return 'كود المصروف ($cleanCode) مسجل مسبقاً باسم: ${exists.first.name}';
+    }
+    expenseCategories.add(ExpenseCategoryModel(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      code: cleanCode,
+      name: cleanName,
+    ));
+    await _persist(
+        _kExpenses, expenseCategories.map((e) => e.toMap()).toList());
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> updateExpenseCategory(
+      String id, String code, String name) async {
+    final cleanCode = code.trim().toUpperCase();
+    final cleanName = name.trim();
+    if (cleanCode.isEmpty || cleanName.isEmpty) {
+      return 'يرجى إدخال كود النظام واسم المصروف';
+    }
+    final exists = expenseCategories
+        .where((e) => e.id != id && e.code.toUpperCase() == cleanCode);
+    if (exists.isNotEmpty) {
+      return 'كود المصروف ($cleanCode) مستخدم لتصنيف آخر: ${exists.first.name}';
+    }
+    for (int i = 0; i < expenseCategories.length; i++) {
+      if (expenseCategories[i].id == id) {
+        expenseCategories[i] = ExpenseCategoryModel(
+          id: id,
+          code: cleanCode,
+          name: cleanName,
+        );
+        break;
+      }
+    }
+    await _persist(
+        _kExpenses, expenseCategories.map((e) => e.toMap()).toList());
+    notifyListeners();
+    return null;
+  }
+
+  // ==================== DRAFTS ====================
+  Future<void> saveDraft(DraftSettlementModel draft) async {
+    final idx = drafts.indexWhere((d) => d.id == draft.id);
+    if (idx >= 0) {
+      drafts[idx] = draft;
+    } else {
+      drafts.insert(0, draft);
+    }
+    await _persist(_kDrafts, drafts.map((e) => e.toMap()).toList());
+    notifyListeners();
+  }
+
+  Future<void> deleteDraft(String draftId) async {
+    drafts.removeWhere((d) => d.id == draftId);
+    await _persist(_kDrafts, drafts.map((e) => e.toMap()).toList());
+    notifyListeners();
+  }
+
+  // ==================== DUPLICATE CHECKS & SETTLEMENTS ====================
   DuplicateCheckResult checkOracleCustodyNo(String oracleNo) {
     final clean = oracleNo.trim();
     for (final s in settlements) {

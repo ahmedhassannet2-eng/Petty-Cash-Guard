@@ -3,31 +3,26 @@ import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
 
 class QrImageDecoder {
-  /// Decodes QR code from an image file's bytes (from Gallery) using multi-pass scaling & cropping
   static String? decodeFromImageBytes(Uint8List bytes) {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return null;
 
-    // Pass 1: Full image resized to max 1400px
     final p1 = _resizeMax(decoded, 1400);
     final r1 = _tryDecodeImage(p1, useGlobal: false) ??
         _tryDecodeImage(p1, useGlobal: true);
     if (r1 != null) return r1;
 
-    // Pass 2: Full image resized to max 900px
     final p2 = _resizeMax(decoded, 900);
     final r2 = _tryDecodeImage(p2, useGlobal: false) ??
         _tryDecodeImage(p2, useGlobal: true);
     if (r2 != null) return r2;
 
-    // Pass 3: High-contrast grayscale boost
     final gray = img.grayscale(img.Image.from(p2));
     final boosted = img.contrast(gray, contrast: 155);
     final r3 = _tryDecodeImage(boosted, useGlobal: false) ??
         _tryDecodeImage(boosted, useGlobal: true);
     if (r3 != null) return r3;
 
-    // Pass 4: Crop bottom half, top half, and center (where receipt QRs are located)
     final w = p1.width;
     final h = p1.height;
     final crops = <img.Image>[
@@ -45,7 +40,6 @@ class QrImageDecoder {
     return null;
   }
 
-  /// Decodes QR code directly from Android CameraImage Y-plane (luminance)
   static String? decodeFromYPlane({
     required Uint8List yBytes,
     required int width,

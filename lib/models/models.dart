@@ -3,7 +3,7 @@ class AppUserModel {
   final String fullName;
   final String email;
   final String passwordHash;
-  final String role; // 'admin' or 'accountant'
+  final String role;
   final bool isActive;
   final DateTime createdAt;
 
@@ -73,6 +73,27 @@ class CustodianModel {
   Map<String, dynamic> toMap() => {'id': id, 'fileNo': fileNo, 'name': name};
 }
 
+class ExpenseCategoryModel {
+  final String id;
+  final String code;
+  final String name;
+
+  ExpenseCategoryModel({
+    required this.id,
+    required this.code,
+    required this.name,
+  });
+
+  factory ExpenseCategoryModel.fromMap(Map<String, dynamic> map) =>
+      ExpenseCategoryModel(
+        id: (map['id'] ?? '').toString(),
+        code: (map['code'] ?? '').toString(),
+        name: (map['name'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toMap() => {'id': id, 'code': code, 'name': name};
+}
+
 class InvoiceItemModel {
   final int sequence;
   final bool hasQr;
@@ -80,6 +101,8 @@ class InvoiceItemModel {
   final String sellerName;
   final String vatNumber;
   final String invoiceDate;
+  final String expenseCode;
+  final String expenseName;
   final double subtotal;
   final double vatAmount;
   final double totalAmount;
@@ -94,6 +117,8 @@ class InvoiceItemModel {
     required this.sellerName,
     required this.vatNumber,
     required this.invoiceDate,
+    this.expenseCode = '',
+    this.expenseName = '',
     required this.subtotal,
     required this.vatAmount,
     required this.totalAmount,
@@ -102,6 +127,23 @@ class InvoiceItemModel {
     this.imagePath,
   });
 
+  InvoiceItemModel copyWith({int? sequence}) => InvoiceItemModel(
+        sequence: sequence ?? this.sequence,
+        hasQr: hasQr,
+        invoiceNo: invoiceNo,
+        sellerName: sellerName,
+        vatNumber: vatNumber,
+        invoiceDate: invoiceDate,
+        expenseCode: expenseCode,
+        expenseName: expenseName,
+        subtotal: subtotal,
+        vatAmount: vatAmount,
+        totalAmount: totalAmount,
+        fingerprint: fingerprint,
+        rawQr: rawQr,
+        imagePath: imagePath,
+      );
+
   factory InvoiceItemModel.fromMap(Map<String, dynamic> map) => InvoiceItemModel(
         sequence: (map['sequence'] ?? 1) as int,
         hasQr: (map['hasQr'] ?? false) as bool,
@@ -109,6 +151,8 @@ class InvoiceItemModel {
         sellerName: (map['sellerName'] ?? '').toString(),
         vatNumber: (map['vatNumber'] ?? '').toString(),
         invoiceDate: (map['invoiceDate'] ?? '').toString(),
+        expenseCode: (map['expenseCode'] ?? '').toString(),
+        expenseName: (map['expenseName'] ?? '').toString(),
         subtotal: ((map['subtotal'] ?? 0) as num).toDouble(),
         vatAmount: ((map['vatAmount'] ?? 0) as num).toDouble(),
         totalAmount: ((map['totalAmount'] ?? 0) as num).toDouble(),
@@ -124,12 +168,85 @@ class InvoiceItemModel {
         'sellerName': sellerName,
         'vatNumber': vatNumber,
         'invoiceDate': invoiceDate,
+        'expenseCode': expenseCode,
+        'expenseName': expenseName,
         'subtotal': subtotal,
         'vatAmount': vatAmount,
         'totalAmount': totalAmount,
         'fingerprint': fingerprint,
         'rawQr': rawQr,
         'imagePath': imagePath,
+      };
+}
+
+class DraftSettlementModel {
+  final String id;
+  final String? projectId;
+  final String projectCode;
+  final String projectName;
+  final String? custodianId;
+  final String custodianFileNo;
+  final String custodianName;
+  final String custodyAmountText;
+  final String oracleCustodyNo;
+  final String accountantName;
+  final String accountantEmail;
+  final DateTime updatedAt;
+  final List<InvoiceItemModel> invoices;
+
+  DraftSettlementModel({
+    required this.id,
+    this.projectId,
+    required this.projectCode,
+    required this.projectName,
+    this.custodianId,
+    required this.custodianFileNo,
+    required this.custodianName,
+    required this.custodyAmountText,
+    required this.oracleCustodyNo,
+    required this.accountantName,
+    required this.accountantEmail,
+    required this.updatedAt,
+    required this.invoices,
+  });
+
+  double get totalInvoicesAmount =>
+      invoices.fold(0.0, (s, i) => s + i.totalAmount);
+
+  factory DraftSettlementModel.fromMap(Map<String, dynamic> map) =>
+      DraftSettlementModel(
+        id: (map['id'] ?? '').toString(),
+        projectId: map['projectId']?.toString(),
+        projectCode: (map['projectCode'] ?? '').toString(),
+        projectName: (map['projectName'] ?? '').toString(),
+        custodianId: map['custodianId']?.toString(),
+        custodianFileNo: (map['custodianFileNo'] ?? '').toString(),
+        custodianName: (map['custodianName'] ?? '').toString(),
+        custodyAmountText: (map['custodyAmountText'] ?? '').toString(),
+        oracleCustodyNo: (map['oracleCustodyNo'] ?? '').toString(),
+        accountantName: (map['accountantName'] ?? '').toString(),
+        accountantEmail: (map['accountantEmail'] ?? '').toString(),
+        updatedAt: DateTime.tryParse(map['updatedAt']?.toString() ?? '') ??
+            DateTime.now(),
+        invoices: (map['invoices'] as List<dynamic>? ?? [])
+            .map((e) => InvoiceItemModel.fromMap(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'projectId': projectId,
+        'projectCode': projectCode,
+        'projectName': projectName,
+        'custodianId': custodianId,
+        'custodianFileNo': custodianFileNo,
+        'custodianName': custodianName,
+        'custodyAmountText': custodyAmountText,
+        'oracleCustodyNo': oracleCustodyNo,
+        'accountantName': accountantName,
+        'accountantEmail': accountantEmail,
+        'updatedAt': updatedAt.toIso8601String(),
+        'invoices': invoices.map((e) => e.toMap()).toList(),
       };
 }
 
